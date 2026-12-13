@@ -1,0 +1,51 @@
+[tools]
+go = "1.27"
+node = "26"
+pnpm = "12.29"
+golangci-lint = "2.16"
+pre-commit = "4.7"
+
+[tasks.setup]
+description = "Install the dependencies and the git hooks"
+run = [
+  "pnpm --dir frontend install",
+  "pnpm --dir e2e install",
+  "pre-commit install",
+]
+
+[tasks.dev]
+description = "Run the server and the page at http://localhost:5173, reloaded on every change to the page"
+depends = ["dev:server", "dev:page"]
+
+[tasks."dev:server"]
+env = { GOODPUT_DATABASE = "data/dev.db", GOODPUT_LOG_LEVEL = "debug" }
+run = ["mkdir -p data", "go run ./cmd/goodput"]
+
+[tasks."dev:page"]
+run = "pnpm --dir frontend dev"
+
+[tasks.build]
+description = "Build the page and the server into ./goodput"
+run = ["pnpm --dir frontend build", "go build -trimpath -o goodput ./cmd/goodput"]
+
+[tasks.lint]
+description = "Run every pre-commit hook on the whole repository"
+run = "pre-commit run --all-files"
+
+[tasks."test:server"]
+run = "go test -race ./..."
+
+[tasks."test:page"]
+run = "pnpm --dir frontend test"
+
+[tasks.test]
+description = "Run all tests"
+depends = ["test:server", "test:page"]
+
+[tasks.check]
+description = "Lint and test, as CI does"
+depends = ["lint", "test"]
+
+[tasks.accuracy]
+description = "Compare with iperf3 through Traefik, nginx, Caddy and HAProxy (Docker, 12 minutes)"
+run = "node e2e/accuracy.ts"

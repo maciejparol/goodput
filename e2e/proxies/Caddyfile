@@ -1,0 +1,4 @@
+https://caddy {
+	tls internal
+	reverse_proxy goodput:8080
+}

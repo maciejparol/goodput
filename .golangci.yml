@@ -1,0 +1,49 @@
+version: "2"
+
+linters:
+  enable:
+    - bodyclose
+    - errorlint
+    - exhaustive
+    - gocritic
+    - godot
+    - gosec
+    - misspell
+    - nilerr
+    - noctx
+    - nolintlint
+    - perfsprint
+    - revive
+    - rowserrcheck
+    - sloglint
+    - sqlclosecheck
+    - testifylint
+    - thelper
+    - unconvert
+    - unparam
+    - usestdlibvars
+    - wastedassign
+  settings:
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    revive:
+      rules:
+        - name: exported
+          disabled: true
+        - name: package-comments
+          disabled: true
+    sloglint:
+      context: scope
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [bodyclose, gosec, noctx]
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes: [github.com/maciejparol/goodput]

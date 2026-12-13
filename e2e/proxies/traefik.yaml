@@ -1,0 +1,11 @@
+http:
+  routers:
+    goodput:
+      rule: Host(`traefik`)
+      entryPoints: [websecure]
+      service: goodput
+  services:
+    goodput:
+      loadBalancer:
+        servers:
+          - url: http://goodput:8080
