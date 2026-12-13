@@ -1,0 +1,9 @@
+.DS_Store
+.env
+.idea/
+node_modules/
+/data/
+!/frontend/dist/
+/frontend/dist/*
+!/frontend/dist/.gitkeep
+/goodput

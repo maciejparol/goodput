@@ -1,0 +1,15 @@
+{
+  "name": "goodput-e2e",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "accuracy": "node accuracy.ts"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "playwright": "1.66.0",
+    "typescript": "7.0.2"
+  }
+}

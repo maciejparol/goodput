@@ -1,0 +1,69 @@
+name-template: v$RESOLVED_VERSION
+tag-template: v$RESOLVED_VERSION
+change-template: "- $TITLE (#$NUMBER)"
+change-title-escapes: '\<*_&'
+template: |
+  $CHANGES
+
+  ```sh
+  docker pull ghcr.io/maciejparol/goodput:$RESOLVED_VERSION
+  ```
+
+categories:
+  - type: pre-exclude
+    when:
+      label: ignore-for-release
+  - title: Breaking changes
+    semver-increment: major
+    exclusive: true
+    when:
+      label: breaking-change
+  - title: New features
+    semver-increment: minor
+    exclusive: true
+    when:
+      label: enhancement
+  - title: Bug fixes
+    exclusive: true
+    when:
+      label: bug
+  - title: Documentation
+    exclusive: true
+    when:
+      label: documentation
+  - title: Dependencies
+    collapse-after: 3
+    exclusive: true
+    when:
+      label: dependencies
+  - title: Maintenance
+    exclusive: true
+    when:
+      label: maintenance
+  - title: Other changes
+
+autolabeler:
+  - labels: ["area: measurement"]
+    files:
+      - "internal/measure/**"
+      - "frontend/src/lib/measure/**"
+      - "e2e/**"
+  - labels: ["area: server"]
+    files:
+      - "cmd/**"
+      - "internal/{auth,clientip,config,database,history,server,useragent}/**"
+  - labels: ["area: page"]
+    files:
+      - "frontend/src/*"
+      - "frontend/src/lib/*"
+      - "frontend/src/lib/{history,session,test}/**"
+  - labels: [breaking-change]
+    branch: ['/^breaking\//']
+  - labels: [enhancement]
+    branch: ['/^feat(ure)?\//']
+  - labels: [bug]
+    branch: ['/^fix\//']
+  - labels: [documentation]
+    branch: ['/^docs?\//']
+  - labels: [maintenance]
+    branch: ['/^(chore|ci|build|refactor|test)\//']

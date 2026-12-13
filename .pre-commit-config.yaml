@@ -1,0 +1,61 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: check-case-conflict
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-toml
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: trailing-whitespace
+
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.33.1
+    hooks:
+      - id: zizmor
+
+  - repo: local
+    hooks:
+      - id: golangci-lint
+        name: golangci-lint
+        entry: golangci-lint run
+        language: system
+        types: [go]
+        pass_filenames: false
+      - id: go-format
+        name: go format
+        entry: golangci-lint fmt --diff
+        language: system
+        types: [go]
+        pass_filenames: false
+      - id: prettier
+        name: prettier
+        entry: pnpm --dir frontend format:check
+        language: system
+        files: ^(frontend|e2e)/
+        pass_filenames: false
+      - id: eslint
+        name: eslint
+        entry: pnpm --dir frontend lint
+        language: system
+        files: ^frontend/
+        pass_filenames: false
+      - id: svelte-check
+        name: svelte-check
+        entry: pnpm --dir frontend typecheck
+        language: system
+        files: ^frontend/
+        pass_filenames: false
+      - id: tsc-e2e
+        name: tsc (e2e)
+        entry: pnpm --dir e2e exec tsc --noEmit
+        language: system
+        files: ^e2e/
+        pass_filenames: false

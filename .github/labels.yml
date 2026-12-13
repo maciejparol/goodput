@@ -1,0 +1,59 @@
+- name: breaking-change
+  color: b60205
+  description: Users need to act after updating; bumps the major version
+- name: enhancement
+  color: a2eeef
+  description: A new feature or an improvement; bumps the minor version
+- name: bug
+  color: d73a4a
+  description: Something does not work as expected
+- name: documentation
+  color: 0075ca
+  description: README, guides and other documentation
+- name: maintenance
+  color: fef2c0
+  description: Tooling, CI, tests and refactoring that users do not notice
+- name: dependencies
+  color: 0366d6
+  description: Dependency updates
+- name: ignore-for-release
+  color: eeeeee
+  description: Left out of the release notes
+
+- name: "area: measurement"
+  color: 1d76db
+  description: The streams, the workers and what is computed from them
+- name: "area: server"
+  color: 0e8a16
+  description: The API, the history, sign-in and settings
+- name: "area: page"
+  color: 5319e7
+  description: What the browser shows
+
+- name: needs triage
+  color: fbca04
+  description: Not looked at yet
+- name: proxy
+  color: e99695
+  description: Wrong or no results behind a reverse proxy
+- name: question
+  color: d876e3
+  description: A question rather than a problem
+- name: duplicate
+  color: cfd3d7
+  description: Already reported
+- name: invalid
+  color: e4e669
+  description: Not a problem with this project
+- name: wontfix
+  color: ffffff
+  description: Will not be changed
+- name: good first issue
+  color: 7057ff
+  description: A good start for a new contributor
+- name: help wanted
+  color: "008672"
+  description: Contributions welcome
+- name: accessibility
+  color: f143ab
+  description: Use with assistive technologies

@@ -1,0 +1,52 @@
+name: Bug report
+description: Something does not work as expected, or a result looks wrong.
+labels: [bug, needs triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: >-
+        What did you expect, and what happened instead? For a wrong result,
+        add what iperf3 shows between the same two machines.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Goodput version
+      description: The image's tag, or "version" in the answer of /api/session.
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Safari 26 on an iPhone
+    validations:
+      required: true
+  - type: dropdown
+    id: proxy
+    attributes:
+      label: Reverse proxy
+      options:
+        - None
+        - Traefik
+        - nginx
+        - Caddy
+        - HAProxy
+        - Another one
+    validations:
+      required: true
+  - type: textarea
+    id: proxy_config
+    attributes:
+      label: Proxy configuration
+      description: The part for Goodput, without secrets.
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The container's log, with GOODPUT_LOG_LEVEL=debug.
+      render: text

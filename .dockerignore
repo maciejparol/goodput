@@ -1,0 +1,11 @@
+.env
+.git
+.github
+.idea
+**/node_modules
+data
+docs
+e2e
+frontend/dist
+goodput
+*.md
