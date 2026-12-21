@@ -53,7 +53,7 @@ services:
     networks: [link, backend]
 
   browser:
-    image: mcr.microsoft.com/playwright:v1.66.0-noble
+    image: mcr.microsoft.com/playwright:v1.66.1-noble
     command: sleep infinity
     init: true
     ipc: host
