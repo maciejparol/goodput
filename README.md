@@ -11,7 +11,7 @@
 [![Release](https://img.shields.io/github/v/release/maciejparol/goodput)](https://github.com/maciejparol/goodput/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-<img src="docs/images/test-en.png" alt="A test in progress: the dial shows the download, and earlier results are listed below" width="760">
+<img src="docs/images/test-en.png" alt="A test in progress: the dial shows the upload, charts show the speed and the ping so far, and earlier results are listed below" width="760">
 
 </div>
 
@@ -33,6 +33,8 @@ actually arrives, without packet headers and retransmissions.
   services.
 
 The page is in English and Polish, and works on phones.
+
+<img src="docs/images/history-en.png" alt="An opened result in the history, with charts of its download, upload and ping" width="640">
 
 ## Quick start
 
