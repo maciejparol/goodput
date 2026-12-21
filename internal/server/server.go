@@ -36,6 +36,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/results", s.handle(s.listResults))
 	mux.HandleFunc("GET /api/results.csv", s.handle(s.exportResults))
 	mux.HandleFunc("POST /api/results", s.handle(s.saveResult))
+	mux.HandleFunc("GET /api/results/{id}/trace", s.handle(s.getTrace))
 	mux.HandleFunc("DELETE /api/results/{id}", s.handle(s.deleteResult))
 
 	mux.HandleFunc("GET /healthz", func(http.ResponseWriter, *http.Request) {})

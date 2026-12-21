@@ -1,5 +1,6 @@
+import { TRACE_INTERVAL_MS, type Curves, type Trace } from "../trace/trace";
 import DownloadWorker from "./download.worker?worker";
-import { summarizeLatency, type Latency } from "./latency";
+import { pingCurve, summarizeLatency, type Latency, type RoundTrip } from "./latency";
 import type { StreamFailure, WorkerMessage } from "./messages";
 import PingWorker from "./ping.worker?worker";
 import { ThroughputMeter } from "./throughput";
@@ -17,11 +18,16 @@ export interface Measurement {
   uploadPing: number;
 }
 
+export interface FinishedTest extends Measurement {
+  trace: Trace;
+}
+
 export interface Progress {
   phase: Phase;
   finished: boolean;
   speed: number;
   ping: number;
+  trace: Partial<Trace>;
 }
 
 export type TestFailure = StreamFailure | "notLoaded";
@@ -36,14 +42,16 @@ export class SpeedTestError extends Error {
 
 const CONNECT_MS = 10_000;
 const LATENCY_MS = 2500;
-const THROUGHPUT_MS = 10_000;
-const WARMUP_MS = 2000;
+export const THROUGHPUT_MS = 10_000;
+export const WARMUP_MS = 2000;
 const STREAMS = 4;
 
 const SETTLE_MS = 500;
 const PROGRESS_INTERVAL_MS = 100;
 
 const LIVE_PINGS = 5;
+
+const TRACE_POINTS = THROUGHPUT_MS / TRACE_INTERVAL_MS;
 
 const workers: Record<Direction, new () => Worker> = {
   download: DownloadWorker,
@@ -53,7 +61,7 @@ const workers: Record<Direction, new () => Worker> = {
 export async function runSpeedTest(
   onProgress: (progress: Progress) => void,
   signal: AbortSignal,
-): Promise<Measurement> {
+): Promise<FinishedTest> {
   const test = new SpeedTest(onProgress, signal);
   try {
     return await test.run();
@@ -64,17 +72,18 @@ export async function runSpeedTest(
 
 class SpeedTest {
   readonly #onProgress: (progress: Progress) => void;
+  readonly #trace: Partial<Trace> = {};
   readonly #failure = new AbortController();
   readonly #signal: AbortSignal;
   readonly #running = new Set<Worker>();
-  #roundTrips: number[] = [];
+  #roundTrips: RoundTrip[] = [];
 
   constructor(onProgress: (progress: Progress) => void, signal: AbortSignal) {
     this.#onProgress = onProgress;
     this.#signal = AbortSignal.any([signal, this.#failure.signal]);
   }
 
-  async run(): Promise<Measurement> {
+  async run(): Promise<FinishedTest> {
     await this.#startPinging();
     const idle = await this.#latency();
     const download = await this.#throughput("download");
@@ -87,6 +96,7 @@ class SpeedTest {
       jitter: idle.jitter,
       downloadPing: download.latency.ping,
       uploadPing: upload.latency.ping,
+      trace: { download: download.curves, upload: upload.curves },
     };
   }
 
@@ -97,9 +107,11 @@ class SpeedTest {
 
   async #startPinging(): Promise<void> {
     this.#start(PingWorker, "ping", (message) => {
-      if (message.kind === "roundTrip") this.#roundTrips.push(message.ms);
+      if (message.kind === "roundTrip") {
+        this.#roundTrips.push({ at: performance.now(), ms: message.ms });
+      }
     });
-    this.#onProgress({ phase: "latency", finished: false, speed: 0, ping: 0 });
+    this.#report({ phase: "latency", finished: false, speed: 0, ping: 0 });
     const start = performance.now();
     while (this.#roundTrips.length === 0) {
       if (performance.now() - start > CONNECT_MS) throw new SpeedTestError("refused");
@@ -109,8 +121,8 @@ class SpeedTest {
 
   async #latency(): Promise<Latency> {
     await this.#during("latency", LATENCY_MS, () => 0);
-    const latency = summarizeLatency(this.#roundTrips);
-    this.#onProgress({
+    const latency = summarizeLatency(times(this.#roundTrips));
+    this.#report({
       phase: "latency",
       finished: true,
       speed: 0,
@@ -121,7 +133,7 @@ class SpeedTest {
 
   async #throughput(
     direction: Direction,
-  ): Promise<{ speed: number; latency: Latency }> {
+  ): Promise<{ speed: number; latency: Latency; curves: Curves }> {
     const meter = new ThroughputMeter(WARMUP_MS);
     const streams = Array.from({ length: STREAMS }, (_, stream) =>
       this.#start(workers[direction], direction, (message) => {
@@ -129,26 +141,43 @@ class SpeedTest {
       }),
     );
     this.#roundTrips = [];
-    await this.#during(direction, THROUGHPUT_MS, () => meter.live());
+    const start = performance.now();
+    const curves = (): Curves => ({
+      speed: meter.curve(start, TRACE_INTERVAL_MS).slice(0, TRACE_POINTS),
+      ping: pingCurve(this.#roundTrips, start, TRACE_INTERVAL_MS).slice(
+        0,
+        TRACE_POINTS,
+      ),
+    });
+    await this.#during(direction, THROUGHPUT_MS, () => {
+      this.#trace[direction] = curves();
+      return meter.live();
+    });
 
     for (const worker of streams) {
       worker.terminate();
       this.#running.delete(worker);
     }
     if (this.#roundTrips.length === 0) throw new SpeedTestError("interrupted");
+    const finished = curves();
+    this.#trace[direction] = finished;
     const speed = meter.result();
-    const latency = summarizeLatency(this.#roundTrips);
-    this.#onProgress({ phase: direction, finished: true, speed, ping: latency.ping });
-    return { speed, latency };
+    const latency = summarizeLatency(times(this.#roundTrips));
+    this.#report({ phase: direction, finished: true, speed, ping: latency.ping });
+    return { speed, latency, curves: finished };
   }
 
   async #during(phase: Phase, duration: number, speed: () => number): Promise<void> {
     const start = performance.now();
     while (performance.now() - start < duration) {
-      const { ping } = summarizeLatency(this.#roundTrips.slice(-LIVE_PINGS));
-      this.#onProgress({ phase, finished: false, speed: speed(), ping });
+      const { ping } = summarizeLatency(times(this.#roundTrips.slice(-LIVE_PINGS)));
+      this.#report({ phase, finished: false, speed: speed(), ping });
       await wait(PROGRESS_INTERVAL_MS, this.#signal);
     }
+  }
+
+  #report(progress: Omit<Progress, "trace">): void {
+    this.#onProgress({ ...progress, trace: { ...this.#trace } });
   }
 
   #start(
@@ -172,6 +201,10 @@ class SpeedTest {
   #fail(failure: TestFailure): void {
     this.#failure.abort(new SpeedTestError(failure));
   }
+}
+
+function times(roundTrips: readonly RoundTrip[]): number[] {
+  return roundTrips.map(({ ms }) => ms);
 }
 
 function streamUrl(endpoint: string): string {

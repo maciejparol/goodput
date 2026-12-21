@@ -30,7 +30,7 @@ func newStore(t *testing.T) *Store {
 
 func save(t *testing.T, s *Store, device string, download float64) Result {
 	t.Helper()
-	result, err := s.Save(t.Context(), Client{DeviceID: device}, Measurement{Download: download})
+	result, err := s.Save(t.Context(), Client{DeviceID: device}, Measurement{Download: download}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestSavedResultComesBackWhole(t *testing.T) {
 	s := newStore(t)
 	want, err := s.Save(t.Context(),
 		Client{DeviceID: laptop, Address: "fd00::1", UserAgent: "Firefox/145.0"},
-		Measurement{Download: 940e6, Upload: 930e6, Ping: 1.5, Jitter: 0.25, DownloadPing: 12, UploadPing: 8})
+		Measurement{Download: 940e6, Upload: 930e6, Ping: 1.5, Jitter: 0.25, DownloadPing: 12, UploadPing: 8}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,6 +69,11 @@ func TestViewersSeeTheirOwnResults(t *testing.T) {
 	}
 	if got := list(t, s, phoneOwner, Page{Limit: 10}); !slices.Equal(got, []Result{phones}) {
 		t.Errorf("the phone sees %+v", got)
+	}
+	for viewer, want := range map[Viewer]int{administrator: 2, phoneOwner: 1} {
+		if got, err := s.Count(t.Context(), viewer); err != nil || got != want {
+			t.Errorf("%+v counts %d, %v", viewer, got, err)
+		}
 	}
 }
 

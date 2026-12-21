@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { EXPORT_URL, type Result } from "../api";
+  import { formatRange } from "../format";
   import { t } from "../i18n";
   import type { History } from "./history.svelte";
   import ResultRow from "./ResultRow.svelte";
@@ -10,6 +12,7 @@
 
   const { history }: Props = $props();
 
+  let heading = $state<HTMLElement>();
   let failed = $state(false);
 
   async function attempt(action: Promise<void>): Promise<void> {
@@ -20,11 +23,17 @@
       failed = true;
     }
   }
+
+  async function turn(page: Promise<void>): Promise<void> {
+    await attempt(page);
+    await tick();
+    heading?.scrollIntoView({ block: "nearest" });
+  }
 </script>
 
 <section aria-labelledby="history">
   <header>
-    <h2 id="history">{t.history}</h2>
+    <h2 id="history" bind:this={heading}>{t.history}</h2>
     {#if history.results.length > 0}
       <a class="link" href={EXPORT_URL} download>{t.exportCsv}</a>
     {/if}
@@ -53,10 +62,30 @@
       <li class="empty">{t.historyEmpty}</li>
     {/each}
   </ul>
-  {#if history.hasOlder}
-    <button class="link older" onclick={() => attempt(history.loadOlder())}>
-      {t.showOlder}
-    </button>
+  {#if history.hasNewer || history.hasOlder}
+    <nav aria-label={t.history}>
+      <button
+        class="link"
+        disabled={!history.hasNewer}
+        onclick={() => turn(history.showNewer())}
+      >
+        ← {t.newer}
+      </button>
+      <span>
+        {formatRange(
+          history.skipped + 1,
+          history.skipped + history.results.length,
+          history.total,
+        )}
+      </span>
+      <button
+        class="link"
+        disabled={!history.hasOlder}
+        onclick={() => turn(history.showOlder())}
+      >
+        {t.older} →
+      </button>
+    </nav>
   {/if}
 </section>
 
@@ -118,8 +147,15 @@
     margin-bottom: 0.875rem;
   }
 
-  .older {
-    display: block;
-    margin: 1.25rem auto 0;
+  nav {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 1.25rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  nav button:disabled {
+    visibility: hidden;
   }
 </style>

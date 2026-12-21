@@ -5,6 +5,7 @@ export interface Sample {
 
 interface Stream {
   samples: Sample[];
+  startedAt: number;
   heardAt: number;
 }
 
@@ -21,9 +22,14 @@ export class ThroughputMeter {
   }
 
   record(stream: number, sample: Sample, now = performance.now()): void {
-    const samples = this.#streams.get(stream)?.samples ?? [];
+    const known = this.#streams.get(stream);
+    const samples = known?.samples ?? [];
     samples.push(sample);
-    this.#streams.set(stream, { samples, heardAt: now });
+    this.#streams.set(stream, {
+      samples,
+      startedAt: known?.startedAt ?? now,
+      heardAt: now,
+    });
   }
 
   live(now = performance.now()): number {
@@ -49,6 +55,23 @@ export class ThroughputMeter {
     });
   }
 
+  curve(from: number, intervalMs: number, now = performance.now()): number[] {
+    const streams = [...this.#streams.values()];
+    const end = Math.min(now, ...streams.map((stream) => knownUntil(stream, now)));
+    const length = Math.max(0, Math.floor((end - from) / intervalMs));
+    const bytes = Array.from({ length: length + 1 }, (_, index) =>
+      streams.reduce(
+        (sum, stream) => sum + bytesBy(stream, from + index * intervalMs),
+        0,
+      ),
+    );
+    return bytes
+      .slice(1)
+      .map((total, index) =>
+        Math.round(((total - (bytes[index] ?? 0)) * 8 * 1000) / intervalMs),
+      );
+  }
+
   #sum(now: number, speed: (samples: Sample[], stalledMs: number) => number): number {
     let total = 0;
     for (const { samples, heardAt } of this.#streams.values()) {
@@ -57,6 +80,21 @@ export class ThroughputMeter {
     }
     return total;
   }
+}
+
+function knownUntil({ samples, startedAt, heardAt }: Stream, now: number): number {
+  if (now - heardAt > STALLED_MS) return now;
+  return startedAt + (samples.at(-1)?.at ?? 0) - (samples[0]?.at ?? 0);
+}
+
+function bytesBy({ samples, startedAt }: Stream, time: number): number {
+  const at = time - startedAt + (samples[0]?.at ?? 0);
+  const next = samples.findIndex((sample) => sample.at > at);
+  if (next === 0) return samples[0]?.bytes ?? 0;
+  const from = samples.at(next === -1 ? -1 : next - 1);
+  const to = samples[next];
+  if (!from || !to) return from?.bytes ?? 0;
+  return from.bytes + ((to.bytes - from.bytes) * (at - from.at)) / (to.at - from.at);
 }
 
 function bitsPerSecond(

@@ -51,6 +51,7 @@ describe("runSpeedTest", () => {
     const { outcome, progress } = start();
     await vi.runAllTimersAsync();
 
+    const curves = { speed: curve(4e6), ping: curve(20) };
     expect(await outcome).toEqual({
       download: 4e6,
       upload: 4e6,
@@ -58,6 +59,7 @@ describe("runSpeedTest", () => {
       jitter: 0,
       downloadPing: 20,
       uploadPing: 20,
+      trace: { download: curves, upload: curves },
     });
     expect(
       progress.filter(({ finished }) => finished).map(({ phase }) => phase),
@@ -116,4 +118,13 @@ describe("runSpeedTest", () => {
 
 function failed(failure: "busy"): WorkerMessage {
   return { kind: "failed", failure };
+}
+
+function curve(value: number): unknown {
+  return expect.toSatisfy(
+    (points: number[]) =>
+      points.length >= 38 &&
+      points.length <= 40 &&
+      points.slice(2).every((point) => point === value),
+  );
 }

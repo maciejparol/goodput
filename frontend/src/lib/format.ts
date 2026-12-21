@@ -48,6 +48,24 @@ export function formatMs(ms: number): string {
   return `${value} ${unit}`;
 }
 
+export function formatSpeed(bitsPerSecond: number): string {
+  const { value, unit } = splitSpeed(bitsPerSecond);
+  return `${value} ${unit}`;
+}
+
+export function formatRoundSpeed(bitsPerSecond: number): string {
+  const { size, unit } = speedUnit(bitsPerSecond);
+  return `${whole.format(bitsPerSecond / size)} ${unit}`;
+}
+
+export function formatSeconds(ms: number): string {
+  return `${oneDecimal.format(ms / 1000)} s`;
+}
+
+export function formatRange(from: number, to: number, total: number): string {
+  return `${whole.format(from)}–${whole.format(to)} / ${whole.format(total)}`;
+}
+
 export function formatMark(bitsPerSecond: number): string {
   const { size, unit } = speedUnit(bitsPerSecond);
   const value = whole.format(bitsPerSecond / size);

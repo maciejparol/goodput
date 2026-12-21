@@ -11,7 +11,8 @@ import (
 )
 
 const (
-	pageSize           = 100
+	listPageSize       = 10
+	exportPageSize     = 100
 	maxUserAgentLength = 500
 )
 
@@ -20,6 +21,17 @@ type namedResult struct {
 
 	System  string `json:"system"`
 	Browser string `json:"browser"`
+}
+
+type resultPage struct {
+	Results []namedResult `json:"results"`
+	Total   int           `json:"total"`
+}
+
+type finishedTest struct {
+	history.Measurement
+
+	Trace *history.Trace `json:"trace"`
 }
 
 func withNames(result history.Result) namedResult {
@@ -32,7 +44,7 @@ func (s *Server) listResults(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	page := history.Page{Limit: pageSize}
+	page := history.Page{Limit: listPageSize}
 	if before := r.URL.Query().Get("before"); before != "" {
 		if page.Before, err = strconv.ParseInt(before, 10, 64); err != nil {
 			return statusError{http.StatusBadRequest, "before is not a result's ID"}
@@ -42,11 +54,15 @@ func (s *Server) listResults(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	total, err := s.History.Count(r.Context(), viewer)
+	if err != nil {
+		return err
+	}
 	named := make([]namedResult, len(results))
 	for i, result := range results {
 		named[i] = withNames(result)
 	}
-	return writeJSON(w, http.StatusOK, named)
+	return writeJSON(w, http.StatusOK, resultPage{Results: named, Total: total})
 }
 
 func (s *Server) saveResult(w http.ResponseWriter, r *http.Request) error {
@@ -54,23 +70,45 @@ func (s *Server) saveResult(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	m, err := readJSON[history.Measurement](w, r)
+	test, err := readJSON[finishedTest](w, r)
 	if err != nil {
 		return err
 	}
+	m := test.Measurement
 	if min(m.Download, m.Upload, m.Ping, m.Jitter, m.DownloadPing, m.UploadPing) < 0 {
 		return statusError{http.StatusBadRequest, "a measurement cannot be negative"}
+	}
+	if test.Trace != nil {
+		if err := test.Trace.Validate(); err != nil {
+			return statusError{http.StatusBadRequest, err.Error()}
+		}
 	}
 
 	result, err := s.History.Save(r.Context(), history.Client{
 		DeviceID:  viewer.DeviceID,
 		Address:   s.Clients.Address(r).String(),
 		UserAgent: r.UserAgent()[:min(len(r.UserAgent()), maxUserAgentLength)],
-	}, m)
+	}, m, test.Trace)
 	if err != nil {
 		return err
 	}
 	return writeJSON(w, http.StatusCreated, withNames(result))
+}
+
+func (s *Server) getTrace(w http.ResponseWriter, r *http.Request) error {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return history.ErrNotFound
+	}
+	viewer, err := s.viewer(w, r)
+	if err != nil {
+		return err
+	}
+	trace, err := s.History.Trace(r.Context(), viewer, id)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, trace)
 }
 
 func (s *Server) deleteResult(w http.ResponseWriter, r *http.Request) error {
@@ -100,7 +138,7 @@ func (s *Server) exportResults(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	page := history.Page{Limit: pageSize}
+	page := history.Page{Limit: exportPageSize}
 	results, err := s.History.Results(r.Context(), viewer, page)
 	if err != nil {
 		return err

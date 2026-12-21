@@ -11,7 +11,7 @@
 [![Release](https://img.shields.io/github/v/release/maciejparol/goodput)](https://github.com/maciejparol/goodput/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-<img src="docs/images/test-en.png" alt="A test in progress: the dial shows the download, and earlier results are listed below" width="760">
+<img src="docs/images/test-en.png" alt="A test in progress: the dial shows the upload, charts show the speed and the ping so far, and earlier results are listed below" width="760">
 
 </div>
 
@@ -24,6 +24,7 @@ actually arrives, without packet headers and retransmissions.
 - **Real numbers.** The side that receives the data counts it, so a proxy
   cannot inflate the result. [Checked against iperf3](#accuracy).
 - **Ping under load**, which shows whether a big download will spoil a call.
+- **Live charts** of the speed and the ping during a test, kept with the result.
 - **History** with the device, browser and IP address of every test, and CSV
   export.
 - **Guests welcome.** Anyone can run a test and see their own results. You
@@ -32,6 +33,8 @@ actually arrives, without packet headers and retransmissions.
   services.
 
 The page is in English and Polish, and works on phones.
+
+<img src="docs/images/history-en.png" alt="An opened result in the history, with charts of its download, upload and ping" width="640">
 
 ## Quick start
 
@@ -81,6 +84,8 @@ also for signing in with Authelia or Authentik:
 | `GOODPUT_AUTH_HEADER` | | Header with the user your proxy has signed in, such as `Remote-User`. [Read this first](docs/reverse-proxy.md#signing-in-through-the-proxy). |
 | `GOODPUT_PUBLIC_RESULTS` | `false` | With `true`, **everyone sees and may delete every result**, so it cannot be combined with signing in. |
 | `GOODPUT_MAX_STREAMS` | `50` | Connections for all tests together. One test uses five. |
+| `GOODPUT_CHART_DAYS` | `30` | How long the chart of a test is kept. The result stays. `0` keeps charts as long as their results. |
+| `GOODPUT_RESULT_DAYS` | `0` | How long results are kept, with their charts. `0` keeps them until you delete them. |
 | `GOODPUT_ADDRESS` | `:8080` | |
 | `GOODPUT_DATABASE` | `/data/goodput.db` | |
 | `GOODPUT_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |

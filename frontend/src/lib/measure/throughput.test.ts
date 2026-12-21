@@ -50,4 +50,27 @@ describe("ThroughputMeter", () => {
     meter.record(0, { bytes: 9_000_000 + 1000 * MEGABIT_PER_MS, at: 5000 });
     expect(meter.live()).toBe(1_000_000);
   });
+
+  it("draws the speed over time, from when a stream connects", () => {
+    const meter = new ThroughputMeter(0);
+    meter.record(0, { bytes: 500, at: 7000 }, 1100);
+    meter.record(0, { bytes: 500 + 100 * MEGABIT_PER_MS, at: 7100 }, 1200);
+    meter.record(0, { bytes: 500 + 400 * MEGABIT_PER_MS, at: 7200 }, 1300);
+    expect(meter.curve(1000, 100, 1350)).toEqual([0, 1_000_000, 3_000_000]);
+  });
+
+  it("spreads what comes after a pause over the pause", () => {
+    const meter = new ThroughputMeter(0);
+    meter.record(0, { bytes: 0, at: 0 }, 0);
+    meter.record(0, { bytes: 200 * MEGABIT_PER_MS, at: 400 }, 400);
+    expect(meter.curve(0, 100, 400)).toEqual([500_000, 500_000, 500_000, 500_000]);
+  });
+
+  it("draws a stream that has stalled at zero", () => {
+    const meter = new ThroughputMeter(0);
+    meter.record(0, { bytes: 0, at: 0 }, 0);
+    meter.record(0, { bytes: 1000 * MEGABIT_PER_MS, at: 1000 }, 1000);
+    expect(meter.curve(0, 1000, 2500)).toEqual([1_000_000]);
+    expect(meter.curve(0, 1000, 4000)).toEqual([1_000_000, 0, 0, 0]);
+  });
 });

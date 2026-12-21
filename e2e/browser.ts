@@ -27,8 +27,8 @@ async function runTest(): Promise<string> {
   (await poll(() => document.querySelector<HTMLElement>("button.start"))).click();
   const result = await poll(async () => {
     const response = await fetch("api/results");
-    const [latest] = (await response.json()) as unknown[];
-    return latest;
+    const { results } = (await response.json()) as { results: unknown[] };
+    return results[0];
   });
   return JSON.stringify(result);
 }

@@ -34,6 +34,7 @@ mise run setup
 | `internal/history/`, `internal/database/` | Results, and the SQLite file with its migrations. |
 | `internal/auth/`, `internal/password/`, `internal/clientip/` | Who is signed in, the password's hash, and who is behind the proxy. |
 | `frontend/src/lib/measure/` | The browser's half of a test. Each stream runs in its own worker, so drawing the page does not slow it down. |
+| `frontend/src/lib/trace/` | The charts of a test. |
 | `frontend/src/lib/` | The page: Svelte and TypeScript. Texts are in `i18n.ts`. |
 | `e2e/` | The accuracy check, and the proxies it runs through. |
 
@@ -50,6 +51,10 @@ mise run setup
 A speed is what arrived after the first two seconds, divided by the time, and
 summed over the connections. A connection that goes quiet for longer than two
 seconds has stalled, and that time counts too.
+
+The chart has a point for every 250 ms: what arrived in that time, and the
+median ping. It is made of the same samples as the result, but shows the first
+two seconds too.
 
 ## Conventions
 

@@ -3,6 +3,8 @@
   import { splitMs, splitSpeed, type Quantity } from "../format";
   import { t } from "../i18n";
   import { runSpeedTest, SpeedTestError, type Progress } from "../measure/speedtest";
+  import TraceChart from "../trace/TraceChart.svelte";
+  import type { Trace } from "../trace/trace";
   import Dial from "./Dial.svelte";
 
   interface Props {
@@ -16,6 +18,7 @@
   let running = $state<AbortController>();
   let progress = $state<Progress>();
   let results = $state<Results>({});
+  let trace = $state.raw<Partial<Trace>>();
   let failure = $state("");
 
   const reading = $derived(progress && quantity(progress));
@@ -33,6 +36,7 @@
 
   function show(next: Progress): void {
     progress = next;
+    trace = next.trace;
     if (next.finished) results[next.phase] = quantity(next);
   }
 
@@ -40,14 +44,16 @@
     const controller = new AbortController();
     running = controller;
     results = {};
+    trace = {};
     failure = "";
     try {
-      const measurement = await runSpeedTest(show, controller.signal);
-      await saveResult(measurement).then(onsaved, () => {
+      const test = await runSpeedTest(show, controller.signal);
+      await saveResult(test).then(onsaved, () => {
         failure = t.notSaved;
       });
     } catch (error) {
       results = {};
+      trace = undefined;
       if (error instanceof SpeedTestError) failure = t.failures[error.failure];
       else if (!controller.signal.aborted) throw error;
     } finally {
@@ -85,6 +91,10 @@
       </div>
     {/each}
   </dl>
+
+  {#if trace}
+    <div class="trace"><TraceChart {trace} /></div>
+  {/if}
 
   {#if failure}
     <p class="failure" role="alert">{failure}</p>
@@ -169,6 +179,10 @@
 
   .pending {
     color: var(--line);
+  }
+
+  .trace {
+    margin-top: 2rem;
   }
 
   .failure {

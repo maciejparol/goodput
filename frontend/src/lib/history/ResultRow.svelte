@@ -1,7 +1,9 @@
 <script lang="ts">
-  import type { Result } from "../api";
+  import { ApiError, getTrace, type Result } from "../api";
   import { formatMs, formatTime, splitMs, splitSpeed, type Quantity } from "../format";
   import { t } from "../i18n";
+  import type { Trace } from "../trace/trace";
+  import TraceChart from "../trace/TraceChart.svelte";
 
   interface Props {
     result: Result;
@@ -22,6 +24,21 @@
     [t.pingUpload, formatMs(result.uploadPing)],
   ]);
 
+  let trace = $state.raw<Partial<Trace>>();
+  let failed = $state(false);
+
+  async function showTrace(open: boolean): Promise<void> {
+    if (!open || !result.hasTrace || trace) return;
+    trace = {};
+    failed = false;
+    try {
+      trace = await getTrace(result.id);
+    } catch (error) {
+      trace = undefined;
+      failed = !(error instanceof ApiError && error.status === 404);
+    }
+  }
+
   function remove(): void {
     if (confirm(t.confirmRemove)) onremove(result);
   }
@@ -34,7 +51,7 @@
   </span>
 {/snippet}
 
-<details>
+<details ontoggle={(event) => showTrace(event.currentTarget.open)}>
   <summary>
     <svg viewBox="0 0 24 24" aria-hidden="true">
       {#if isHandheld}
@@ -61,6 +78,11 @@
       </div>
     {/each}
   </dl>
+  {#if trace}
+    <div class="trace"><TraceChart {trace} /></div>
+  {:else if failed}
+    <p class="failure" role="alert">{t.requestFailed}</p>
+  {/if}
   <button class="link" onclick={remove}>{t.remove}</button>
 </details>
 
@@ -90,7 +112,7 @@
     text-underline-offset: 0.25em;
   }
 
-  svg {
+  summary svg {
     width: 1.5rem;
     fill: none;
     stroke: var(--muted);
@@ -139,6 +161,8 @@
   }
 
   dl,
+  .trace,
+  .failure,
   details > button {
     margin: 0.25rem 1.25rem 1rem 3.75rem;
   }
@@ -191,6 +215,11 @@
     dl,
     details > button {
       margin-inline: 3.5rem 1rem;
+    }
+
+    .trace,
+    .failure {
+      margin-inline: 1rem;
     }
   }
 </style>

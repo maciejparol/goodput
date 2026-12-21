@@ -64,9 +64,12 @@ func serve(ctx context.Context, settings config.Config) error {
 	}
 	defer func() { _ = db.Close() }()
 
+	store := history.NewStore(db)
+	go cleanUpRegularly(ctx, store, settings, log)
+
 	clients := clientip.NewResolver(settings.TrustedProxies)
 	app := server.Server{
-		History: history.NewStore(db),
+		History: store,
 		Auth: auth.New(db, auth.Options{
 			Username:      settings.Username,
 			PasswordHash:  settings.PasswordHash,
