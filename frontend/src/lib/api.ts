@@ -1,4 +1,5 @@
-import type { Measurement } from "./measure/speedtest";
+import type { FinishedTest, Measurement } from "./measure/speedtest";
+import type { Trace } from "./trace/trace";
 
 export interface Session {
   signedIn: boolean;
@@ -12,9 +13,15 @@ export interface Result extends Measurement {
   address: string;
   system: string;
   browser: string;
+  hasTrace: boolean;
 }
 
-export const PAGE_SIZE = 100;
+export interface ResultPage {
+  results: Result[];
+  total: number;
+}
+
+export const PAGE_SIZE = 10;
 
 export class ApiError extends Error {
   override readonly name = "ApiError";
@@ -39,12 +46,16 @@ export function signOut(): Promise<void> {
   return request("DELETE", "session");
 }
 
-export function getResults(before?: number): Promise<Result[]> {
+export function getResults(before?: number): Promise<ResultPage> {
   return request("GET", before ? `results?before=${String(before)}` : "results");
 }
 
-export function saveResult(measurement: Measurement): Promise<Result> {
-  return request("POST", "results", measurement);
+export function saveResult(test: FinishedTest): Promise<Result> {
+  return request("POST", "results", test);
+}
+
+export function getTrace(id: number): Promise<Trace> {
+  return request("GET", `results/${String(id)}/trace`);
 }
 
 export function deleteResult(id: number): Promise<void> {

@@ -25,6 +25,7 @@ func TestLoadDefaults(t *testing.T) {
 		Address:    ":8080",
 		Database:   "/data/goodput.db",
 		MaxStreams: 50,
+		ChartDays:  30,
 		Username:   "admin",
 		LogLevel:   slog.LevelInfo,
 	}
@@ -109,6 +110,8 @@ func TestLoadPublicResults(t *testing.T) {
 func TestLoadNamesEveryMistake(t *testing.T) {
 	_, err := load(map[string]string{
 		"GOODPUT_MAX_STREAMS":        "0",
+		"GOODPUT_CHART_DAYS":         "-1",
+		"GOODPUT_RESULT_DAYS":        "week",
 		"GOODPUT_TRUSTED_PROXIES":    "traefik",
 		"GOODPUT_PASSWORD_HASH":      "a",
 		"GOODPUT_PASSWORD_HASH_FILE": "/run/secrets/b",
@@ -119,7 +122,7 @@ func TestLoadNamesEveryMistake(t *testing.T) {
 		t.Fatal("accepted")
 	}
 	for _, name := range []string{
-		"GOODPUT_MAX_STREAMS", "GOODPUT_TRUSTED_PROXIES", "GOODPUT_PASSWORD_HASH_FILE",
+		"GOODPUT_MAX_STREAMS", "GOODPUT_CHART_DAYS", "GOODPUT_RESULT_DAYS", "GOODPUT_TRUSTED_PROXIES", "GOODPUT_PASSWORD_HASH_FILE",
 		"GOODPUT_PUBLIC_RESULTS", "GOODPUT_LOG_LEVEL",
 	} {
 		if !strings.Contains(err.Error(), name) {

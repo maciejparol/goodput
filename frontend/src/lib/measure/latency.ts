@@ -3,8 +3,41 @@ export interface Latency {
   jitter: number;
 }
 
+export interface RoundTrip {
+  at: number;
+  ms: number;
+}
+
 export function summarizeLatency(roundTrips: readonly number[]): Latency {
   return { ping: median(roundTrips), jitter: meanDifference(roundTrips) };
+}
+
+export function pingCurve(
+  roundTrips: readonly RoundTrip[],
+  from: number,
+  intervalMs: number,
+): number[] {
+  const curve: number[] = [];
+  let waiting = 0;
+  let index = 0;
+  let times: number[] = [];
+  const close = (): void => {
+    if (times.length === 0) return;
+    const ping = Math.round(median(times) * 10) / 10;
+    while (waiting <= index) {
+      curve.push(ping);
+      waiting++;
+    }
+    times = [];
+  };
+  for (const { at, ms } of roundTrips) {
+    const next = Math.floor((at - from) / intervalMs);
+    if (next !== index) close();
+    index = next;
+    times.push(ms);
+  }
+  close();
+  return curve;
 }
 
 function median(values: readonly number[]): number {

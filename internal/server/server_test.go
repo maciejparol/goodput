@@ -111,7 +111,7 @@ func TestHistoryOfAResult(t *testing.T) {
 	b.header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/143.0 Safari/537.36")
 
 	b.send(http.MethodPost, "/api/results", measured, http.StatusCreated)
-	results := get[[]namedResult](b, "/api/results")
+	results := get[resultPage](b, "/api/results").Results
 	if len(results) != 1 {
 		t.Fatalf("got %d results", len(results))
 	}
@@ -123,9 +123,29 @@ func TestHistoryOfAResult(t *testing.T) {
 	b.send(http.MethodDelete, "/api/results/1", "", http.StatusNoContent)
 	b.send(http.MethodDelete, "/api/results/1", "", http.StatusNotFound)
 	b.send(http.MethodDelete, "/api/results/first", "", http.StatusNotFound)
-	if body, _ := b.send(http.MethodGet, "/api/results", "", http.StatusOK); body != "[]" {
+	if body, _ := b.send(http.MethodGet, "/api/results", "", http.StatusOK); body != `{"results":[],"total":0}` {
 		t.Errorf("an empty history is %s", body)
 	}
+}
+
+func TestTraceOfAResult(t *testing.T) {
+	const trace = `{"download":{"speed":[1,2],"ping":[3]},"upload":{"speed":[4],"ping":[5]}}`
+	url := newServer(t, auth.Options{})
+	phone, laptop := newBrowser(t, url), newBrowser(t, url)
+	withTrace := strings.TrimSuffix(measured, "}") + `,"trace":` + trace + "}"
+	phone.send(http.MethodPost, "/api/results", withTrace, http.StatusCreated)
+	phone.send(http.MethodPost, "/api/results", measured, http.StatusCreated)
+
+	results := get[resultPage](phone, "/api/results").Results
+	if len(results) != 2 || results[0].HasTrace || !results[1].HasTrace {
+		t.Errorf("got %+v", results)
+	}
+	if body, _ := phone.send(http.MethodGet, "/api/results/1/trace", "", http.StatusOK); body != trace {
+		t.Errorf("got %s", body)
+	}
+	phone.send(http.MethodGet, "/api/results/2/trace", "", http.StatusNotFound)
+	phone.send(http.MethodGet, "/api/results/first/trace", "", http.StatusNotFound)
+	laptop.send(http.MethodGet, "/api/results/1/trace", "", http.StatusNotFound)
 }
 
 func TestSigningInShowsEveryDevice(t *testing.T) {
@@ -137,7 +157,7 @@ func TestSigningInShowsEveryDevice(t *testing.T) {
 	phone, laptop := newBrowser(t, url), newBrowser(t, url)
 	phone.send(http.MethodPost, "/api/results", measured, http.StatusCreated)
 
-	if results := get[[]history.Result](laptop, "/api/results"); len(results) != 0 {
+	if results := get[resultPage](laptop, "/api/results").Results; len(results) != 0 {
 		t.Errorf("a stranger sees %+v", results)
 	}
 	laptop.send(http.MethodDelete, "/api/results/1", "", http.StatusNotFound)
@@ -147,7 +167,7 @@ func TestSigningInShowsEveryDevice(t *testing.T) {
 	if !get[session](laptop, "/api/session").SignedIn {
 		t.Error("the session does not count")
 	}
-	if results := get[[]history.Result](laptop, "/api/results"); len(results) != 1 {
+	if results := get[resultPage](laptop, "/api/results").Results; len(results) != 1 {
 		t.Errorf("signed in, the laptop sees %+v", results)
 	}
 
@@ -165,7 +185,7 @@ func TestWithoutAPasswordResultsStayWithTheirDevice(t *testing.T) {
 	if got := get[session](laptop, "/api/session"); got.SignedIn || got.HasPassword {
 		t.Errorf("got %+v", got)
 	}
-	if results := get[[]history.Result](laptop, "/api/results"); len(results) != 0 {
+	if results := get[resultPage](laptop, "/api/results").Results; len(results) != 0 {
 		t.Errorf("another device sees %+v", results)
 	}
 	if body, _ := laptop.send(http.MethodGet, "/api/results.csv", "", http.StatusOK); strings.Contains(body, "940.00") {
@@ -174,7 +194,7 @@ func TestWithoutAPasswordResultsStayWithTheirDevice(t *testing.T) {
 	laptop.send(http.MethodDelete, "/api/results/1", "", http.StatusNotFound)
 	laptop.send(http.MethodPost, "/api/session", `{"username":"admin","password":""}`, http.StatusUnauthorized)
 
-	if results := get[[]history.Result](phone, "/api/results"); len(results) != 1 {
+	if results := get[resultPage](phone, "/api/results").Results; len(results) != 1 {
 		t.Errorf("its own device sees %+v", results)
 	}
 }
@@ -184,7 +204,7 @@ func TestPublicResults(t *testing.T) {
 	phone, laptop := newBrowser(t, url), newBrowser(t, url)
 	phone.send(http.MethodPost, "/api/results", measured, http.StatusCreated)
 
-	if results := get[[]history.Result](laptop, "/api/results"); len(results) != 1 {
+	if results := get[resultPage](laptop, "/api/results").Results; len(results) != 1 {
 		t.Errorf("another device sees %+v", results)
 	}
 	laptop.send(http.MethodDelete, "/api/results/1", "", http.StatusNoContent)
@@ -209,6 +229,7 @@ func TestBadRequests(t *testing.T) {
 		"negative speed": {http.MethodPost, "/api/results", `{"download":-1}`},
 		"unknown field":  {http.MethodPost, "/api/results", `{"speed":1}`},
 		"too much":       {http.MethodPost, "/api/results", `{"speed":"` + strings.Repeat("a", maxBodySize) + `"}`},
+		"negative curve": {http.MethodPost, "/api/results", `{"trace":{"upload":{"ping":[-1]}}}`},
 		"odd page":       {http.MethodGet, "/api/results?before=now", ""},
 	}
 	for name, test := range tests {
@@ -219,9 +240,24 @@ func TestBadRequests(t *testing.T) {
 	}
 }
 
+func TestPagesOfResults(t *testing.T) {
+	b := newBrowser(t, newServer(t, auth.Options{}))
+	for range listPageSize + 1 {
+		b.send(http.MethodPost, "/api/results", measured, http.StatusCreated)
+	}
+	first := get[resultPage](b, "/api/results")
+	second := get[resultPage](b, "/api/results?before=2")
+	if len(first.Results) != listPageSize || first.Total != listPageSize+1 {
+		t.Errorf("first %d of %d", len(first.Results), first.Total)
+	}
+	if len(second.Results) != 1 || second.Total != listPageSize+1 {
+		t.Errorf("then %d of %d", len(second.Results), second.Total)
+	}
+}
+
 func TestExport(t *testing.T) {
 	b := newBrowser(t, newServer(t, auth.Options{}))
-	const count = pageSize + 1
+	const count = exportPageSize + 1
 	for range count {
 		b.send(http.MethodPost, "/api/results", measured, http.StatusCreated)
 	}
@@ -249,8 +285,8 @@ func (w breakingWriter) Write(p []byte) (int, error) {
 
 func TestAnExportThatFailsHalfwayIsCutOff(t *testing.T) {
 	app, db := newApp(t, auth.Options{PublicResults: true}, slog.DiscardHandler)
-	for range pageSize {
-		if _, err := app.History.Save(t.Context(), history.Client{}, history.Measurement{}); err != nil {
+	for range exportPageSize {
+		if _, err := app.History.Save(t.Context(), history.Client{}, history.Measurement{}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

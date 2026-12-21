@@ -1,0 +1,4 @@
+CREATE TABLE traces (
+    result_id INTEGER PRIMARY KEY REFERENCES results (id) ON DELETE CASCADE,
+    curves    TEXT NOT NULL
+) STRICT;

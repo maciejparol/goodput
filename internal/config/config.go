@@ -16,6 +16,8 @@ type Config struct {
 	Address        string
 	Database       string
 	MaxStreams     int
+	ChartDays      int
+	ResultDays     int
 	TrustedProxies []netip.Prefix
 	Username       string
 	PasswordHash   password.Hash
@@ -43,6 +45,12 @@ func Load(getenv func(string) string) (Config, error) {
 	var err error
 	if c.MaxStreams, err = parseMaxStreams(withDefault("GOODPUT_MAX_STREAMS", "50")); err != nil {
 		errs = append(errs, fmt.Errorf("GOODPUT_MAX_STREAMS: %w", err))
+	}
+	if c.ChartDays, err = parseDays(withDefault("GOODPUT_CHART_DAYS", "30")); err != nil {
+		errs = append(errs, fmt.Errorf("GOODPUT_CHART_DAYS: %w", err))
+	}
+	if c.ResultDays, err = parseDays(withDefault("GOODPUT_RESULT_DAYS", "0")); err != nil {
+		errs = append(errs, fmt.Errorf("GOODPUT_RESULT_DAYS: %w", err))
 	}
 	if c.TrustedProxies, err = parsePrefixes(getenv("GOODPUT_TRUSTED_PROXIES")); err != nil {
 		errs = append(errs, fmt.Errorf("GOODPUT_TRUSTED_PROXIES: %w", err))
@@ -79,6 +87,14 @@ func parseMaxStreams(value string) (int, error) {
 	n, err := strconv.Atoi(value)
 	if err != nil || n < 1 {
 		return 0, fmt.Errorf("%q is not a positive number", value)
+	}
+	return n, nil
+}
+
+func parseDays(value string) (int, error) {
+	n, err := strconv.Atoi(value)
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf("%q is not a number of days", value)
 	}
 	return n, nil
 }

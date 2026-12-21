@@ -1,29 +1,43 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PAGE_SIZE, type Result } from "../api";
+import { PAGE_SIZE } from "../api";
 import { History } from "./history.svelte";
 
-const NEWEST = 250;
+let stored: number[];
 
-function results(newest: number): Pick<Result, "id">[] {
-  const length = Math.min(newest, PAGE_SIZE);
-  return Array.from({ length }, (_, index) => ({ id: newest - index }));
+function fill(count: number): void {
+  stored = Array.from({ length: count }, (_, index) => count - index);
+}
+
+function answer(path: string, method: string): Response {
+  if (method === "DELETE") {
+    const id = Number(path.split("/").at(-1));
+    const found = stored.includes(id);
+    stored = stored.filter((other) => other !== id);
+    return new Response(null, { status: found ? 204 : 404 });
+  }
+  const before = Number(/before=(\d+)/.exec(path)?.[1] ?? Infinity);
+  const results = stored.filter((id) => id < before).slice(0, PAGE_SIZE);
+  return Response.json({
+    results: results.map((id) => ({ id })),
+    total: stored.length,
+  });
 }
 
 function ids(history: History): number[] {
   return history.results.map(({ id }) => id);
 }
 
-function serve(newest: number): void {
-  vi.stubGlobal("fetch", (path: string) => {
-    const before = /before=(\d+)/.exec(path)?.[1];
-    return Promise.resolve(
-      Response.json(results(before ? Number(before) - 1 : newest)),
-    );
-  });
+async function opened(): Promise<History> {
+  const history = new History();
+  await history.load();
+  return history;
 }
 
 beforeEach(() => {
-  serve(NEWEST);
+  fill(2 * PAGE_SIZE + 1);
+  vi.stubGlobal("fetch", (path: string, { method }: RequestInit) =>
+    Promise.resolve(answer(path, method ?? "GET")),
+  );
 });
 
 afterEach(() => {
@@ -31,60 +45,83 @@ afterEach(() => {
 });
 
 describe("History", () => {
-  it("goes back page by page", async () => {
-    const history = new History();
-    await history.load();
-    await history.loadOlder();
-    expect(history.hasOlder).toBe(true);
-    await history.loadOlder();
-    expect(ids(history)).toEqual(Array.from({ length: NEWEST }, (_, i) => NEWEST - i));
+  it("goes to older results and back", async () => {
+    const history = await opened();
+    const newest = ids(history);
+    expect(history.hasNewer).toBe(false);
+
+    await history.showOlder();
+    await history.showOlder();
+    expect(ids(history)).toEqual([1]);
+    expect(history.skipped).toBe(2 * PAGE_SIZE);
     expect(history.hasOlder).toBe(false);
+
+    await history.showNewer();
+    await history.showNewer();
+    expect(ids(history)).toEqual(newest);
   });
 
-  it("shows older results once, also after a double click", async () => {
-    const history = new History();
-    await history.load();
-    await Promise.all([history.loadOlder(), history.loadOlder()]);
-    expect(ids(history)).toHaveLength(2 * PAGE_SIZE);
-    expect(new Set(ids(history)).size).toBe(2 * PAGE_SIZE);
+  it("offers nothing older after a full last page", async () => {
+    fill(PAGE_SIZE);
+    expect((await opened()).hasOlder).toBe(false);
   });
 
-  it("leaves no gap when a new result comes before the older ones", async () => {
-    const history = new History();
-    await history.load();
+  it("turns one page on a double click", async () => {
+    const history = await opened();
+    await Promise.all([history.showOlder(), history.showOlder()]);
+    expect(history.skipped).toBe(PAGE_SIZE);
+  });
 
-    let answer: (response: Response) => void = () => undefined;
-    const slow = new Promise<Response>((resolve) => (answer = resolve));
+  it("shows a new result instead of a page that comes late", async () => {
+    const history = await opened();
+    let respond: (response: Response) => void = () => undefined;
+    const slow = new Promise<Response>((resolve) => (respond = resolve));
+    const quick = fetch;
     vi.stubGlobal("fetch", () => slow);
-    const older = history.loadOlder();
+    const older = history.showOlder();
 
-    serve(NEWEST + 1);
+    vi.stubGlobal("fetch", quick);
+    const added = 2 * PAGE_SIZE + 2;
+    stored.unshift(added);
     await history.load();
-    answer(Response.json(results(NEWEST - PAGE_SIZE)));
+    respond(Response.json({ results: [{ id: 1 }], total: 1 }));
     await older;
-    expect(ids(history)).toEqual(results(NEWEST + 1).map(({ id }) => id));
+    expect(ids(history)[0]).toBe(added);
   });
 
-  it.each([
-    [204, "deleted now"],
-    [404, "deleted before"],
-  ])("drops a result on %d, %s", async (status) => {
-    const history = new History();
-    await history.load();
+  it("fills the page after a result is deleted", async () => {
+    const history = await opened();
     const [first] = history.results;
     if (!first) throw new Error("nothing loaded");
+    await history.remove(first);
+    expect(ids(history)).toHaveLength(PAGE_SIZE);
+    expect(ids(history)).not.toContain(first.id);
+  });
 
-    vi.stubGlobal("fetch", () => Promise.resolve(new Response(null, { status })));
+  it("drops a result that was deleted before", async () => {
+    const history = await opened();
+    const [first] = history.results;
+    if (!first) throw new Error("nothing loaded");
+    stored.shift();
     await history.remove(first);
     expect(ids(history)).not.toContain(first.id);
   });
 
+  it("goes back when the last page becomes empty", async () => {
+    const history = await opened();
+    await history.showOlder();
+    await history.showOlder();
+    const [last] = history.results;
+    if (!last) throw new Error("nothing loaded");
+    await history.remove(last);
+    expect(history.skipped).toBe(PAGE_SIZE);
+    expect(ids(history)).toHaveLength(PAGE_SIZE);
+  });
+
   it("keeps a result the server could not delete", async () => {
-    const history = new History();
-    await history.load();
+    const history = await opened();
     const [first] = history.results;
     if (!first) throw new Error("nothing loaded");
-
     vi.stubGlobal("fetch", () => Promise.resolve(new Response(null, { status: 500 })));
     await expect(history.remove(first)).rejects.toThrow();
     expect(ids(history)).toContain(first.id);

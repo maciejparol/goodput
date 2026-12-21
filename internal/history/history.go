@@ -15,7 +15,8 @@ var ErrNotFound = errors.New("not found")
 const (
 	selectResults = `
 		SELECT id, device_id, created_at, address, user_agent,
-		       download, upload, ping, jitter, download_ping, upload_ping
+		       download, upload, ping, jitter, download_ping, upload_ping,
+		       EXISTS (SELECT 1 FROM traces WHERE result_id = results.id)
 		FROM results
 		WHERE id < :before`
 	newestFirst = `
@@ -47,6 +48,7 @@ type Result struct {
 
 	ID        int64     `json:"id"`
 	CreatedAt time.Time `json:"createdAt"`
+	HasTrace  bool      `json:"hasTrace"`
 }
 
 type Viewer struct {
@@ -67,13 +69,20 @@ func NewStore(db *sql.DB) *Store {
 	return &Store{db: db}
 }
 
-func (s *Store) Save(ctx context.Context, client Client, m Measurement) (Result, error) {
+func (s *Store) Save(ctx context.Context, client Client, m Measurement, trace *Trace) (Result, error) {
 	result := Result{
 		Measurement: m,
 		Client:      client,
 		CreatedAt:   time.Now().UTC().Truncate(time.Millisecond),
+		HasTrace:    trace != nil,
 	}
-	err := s.db.QueryRowContext(ctx, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Result{}, fmt.Errorf("save result: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	err = tx.QueryRowContext(ctx, `
 		INSERT INTO results (
 			device_id, created_at, address, user_agent,
 			download, upload, ping, jitter, download_ping, upload_ping
@@ -83,6 +92,14 @@ func (s *Store) Save(ctx context.Context, client Client, m Measurement) (Result,
 		m.Download, m.Upload, m.Ping, m.Jitter, m.DownloadPing, m.UploadPing,
 	).Scan(&result.ID)
 	if err != nil {
+		return Result{}, fmt.Errorf("save result: %w", err)
+	}
+	if trace != nil {
+		if err := saveTrace(ctx, tx, result.ID, *trace); err != nil {
+			return Result{}, fmt.Errorf("save trace: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return Result{}, fmt.Errorf("save result: %w", err)
 	}
 	return result, nil
@@ -110,6 +127,7 @@ func (s *Store) Results(ctx context.Context, viewer Viewer, page Page) ([]Result
 		err := rows.Scan(
 			&r.ID, &r.DeviceID, &createdAt, &r.Address, &r.UserAgent,
 			&r.Download, &r.Upload, &r.Ping, &r.Jitter, &r.DownloadPing, &r.UploadPing,
+			&r.HasTrace,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("list results: %w", err)
@@ -121,6 +139,25 @@ func (s *Store) Results(ctx context.Context, viewer Viewer, page Page) ([]Result
 		return nil, fmt.Errorf("list results: %w", err)
 	}
 	return results, nil
+}
+
+func (s *Store) Count(ctx context.Context, viewer Viewer) (int, error) {
+	var count int
+	err := s.db.QueryRowContext(ctx,
+		"SELECT count(*) FROM results WHERE ? OR device_id = ?",
+		viewer.SeesAll, viewer.DeviceID).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("count results: %w", err)
+	}
+	return count, nil
+}
+
+func (s *Store) DeleteResults(ctx context.Context, before time.Time) (int64, error) {
+	outcome, err := s.db.ExecContext(ctx, "DELETE FROM results WHERE created_at < ?", before.UnixMilli())
+	if err != nil {
+		return 0, fmt.Errorf("delete results: %w", err)
+	}
+	return outcome.RowsAffected()
 }
 
 func (s *Store) Delete(ctx context.Context, viewer Viewer, id int64) error {
