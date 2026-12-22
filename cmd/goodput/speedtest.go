@@ -22,8 +22,6 @@ import (
 const (
 	requestTimeout = 10 * time.Second
 	maxReplySize   = 64 << 10
-
-	testUsage = "usage: goodput test [--name NAME] [--json] https://speed.example.com"
 )
 
 type testCommand struct {
@@ -46,10 +44,7 @@ func parseTest(args []string, getenv func(string) string) (testCommand, error) {
 	var addresses []string
 	for len(args) > 0 {
 		if err := flags.Parse(args); err != nil {
-			if errors.Is(err, flag.ErrHelp) {
-				return c, errors.New(testUsage)
-			}
-			return c, fmt.Errorf("%w\n%s", err, testUsage)
+			return c, fmt.Errorf("%w, see goodput test --help", err)
 		}
 		args = flags.Args()
 		if len(args) > 0 {
@@ -57,7 +52,7 @@ func parseTest(args []string, getenv func(string) string) (testCommand, error) {
 		}
 	}
 	if len(addresses) != 1 {
-		return c, errors.New(testUsage)
+		return c, errors.New("give one address to test, see goodput test --help")
 	}
 
 	var err error

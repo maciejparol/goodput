@@ -97,8 +97,9 @@ name, set the same `GOODPUT_TOKEN` on the server and where the test runs;
 GOODPUT_TOKEN=... goodput test --name office https://speed.example.com
 ```
 
-`--json` prints the speeds in bits per second and the times in milliseconds. A
-test that fails exits with 1.
+`goodput --help` lists the commands and settings, and `goodput test --help`
+the options of a test. `--json` prints the speeds in bits per second and the
+times in milliseconds. A test that fails exits with 1.
 
 ## Behind a reverse proxy
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -14,7 +15,7 @@ import (
 
 func TestUnknownCommandDoesNotStartTheServer(t *testing.T) {
 	t.Setenv("GOODPUT_ADDRESS", "nowhere")
-	if err := run([]string{"hash-pasword"}); err == nil || !strings.Contains(err.Error(), "hash-pasword") {
+	if err := run([]string{"hash-pasword"}, io.Discard); err == nil || !strings.Contains(err.Error(), "hash-pasword") {
 		t.Errorf("got %v", err)
 	}
 }
