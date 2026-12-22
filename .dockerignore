@@ -8,4 +8,5 @@ docs
 e2e
 frontend/dist
 goodput
+release
 *.md
