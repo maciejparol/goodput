@@ -34,8 +34,8 @@ jobs:
           commitish: ${{ github.sha }}
           version: ${{ inputs.version }}
 
-  programs:
-    name: Add the programs to the draft
+  binaries:
+    name: Add the binaries to the draft
     needs: draft
     runs-on: ubuntu-latest
     permissions:

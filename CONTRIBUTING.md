@@ -81,6 +81,6 @@ two seconds too.
 ## Releasing
 
 Every merge to `main` updates a draft under **Releases**, with the notes, the
-next version and the programs. Wait for the *Release draft* workflow before
+next version and the binaries. Wait for the *Release draft* workflow before
 publishing: a published release cannot get more files. Publishing the draft
 creates the tag and publishes the image to `ghcr.io/maciejparol/goodput`.

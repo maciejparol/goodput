@@ -37,7 +37,7 @@ func options(t *testing.T, maxStreams int) (Options, *[]Phase) {
 }
 
 func TestRun(t *testing.T) {
-	o, phases := options(t, streams+1)
+	o, phases := options(t, 50)
 	m, trace, err := Run(t.Context(), o)
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func TestRunOnABusyServer(t *testing.T) {
 }
 
 func TestRunStops(t *testing.T) {
-	o, _ := options(t, streams+1)
+	o, _ := options(t, 50)
 	ctx, cancel := context.WithTimeout(t.Context(), 400*ms)
 	defer cancel()
 	if _, _, err := Run(ctx, o); !errors.Is(err, context.DeadlineExceeded) {

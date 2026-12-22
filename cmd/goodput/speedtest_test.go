@@ -70,7 +70,7 @@ func startServer(t *testing.T) (string, *history.Store) {
 		History: history.NewStore(db),
 		Auth:    auth.New(db, auth.Options{Token: token}, clients),
 		Clients: clients,
-		Measure: measure.NewHandler(5, log),
+		Measure: measure.NewHandler(50, log),
 		Page:    fstest.MapFS{},
 		Version: "test",
 		Log:     log,
