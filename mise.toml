@@ -29,7 +29,7 @@ description = "Build the page and the server into ./goodput"
 run = ["pnpm --dir frontend build", "go build -trimpath -o goodput ./cmd/goodput"]
 
 [tasks.package]
-description = "Build the programs for Linux, macOS and Windows, and the list of what they contain (SBOM) into ./release"
+description = "Build the binaries for Linux, macOS and Windows, and the list of what they contain (SBOM) into ./release"
 tools = { syft = "1.57" }
 run = '''
 #!/usr/bin/env bash
