@@ -94,6 +94,10 @@ func (s *Server) saveResult(w http.ResponseWriter, r *http.Request) error {
 		return statusError{http.StatusBadRequest, "the name is too long"}
 	}
 
+	if !s.Auth.MaySave(r) {
+		return statusError{http.StatusTooManyRequests, "too many results from this address, try again in five minutes"}
+	}
+
 	result, err := s.History.Save(r.Context(), history.Client{
 		Name:      test.Name,
 		DeviceID:  viewer.DeviceID,

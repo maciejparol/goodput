@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	mathrand "math/rand/v2"
 	"net/http"
 	"net/url"
 	"time"
@@ -145,10 +146,14 @@ func (t *test) ping(ctx context.Context, conn *websocket.Conn, replied chan<- st
 		if first {
 			close(replied)
 		}
-		if err := wait(ctx, pingInterval); err != nil {
+		if err := wait(ctx, pingDelay()); err != nil {
 			return err
 		}
 	}
+}
+
+func pingDelay() time.Duration {
+	return pingInterval/2 + mathrand.N(pingInterval) //nolint:gosec // not a secret
 }
 
 type streamFunc func(ctx context.Context, conn *websocket.Conn, record func(sample)) error
@@ -179,12 +184,13 @@ func (t *test) throughput(
 
 	now := t.now()
 	roundTrips := t.latency.all()
-	if len(roundTrips) == 0 {
+	speed = meter.result(t.Durations.Warmup, now)
+	if len(roundTrips) == 0 || speed == 0 {
 		return 0, 0, history.Curves{}, ErrInterrupted
 	}
 	points := int(t.Durations.Throughput / traceInterval)
 	speeds, pings := meter.curve(start, traceInterval, now), pingCurve(roundTrips, start, traceInterval)
-	return meter.result(t.Durations.Warmup, now), median(times(roundTrips)), history.Curves{
+	return speed, median(times(roundTrips)), history.Curves{
 		Speed: speeds[:min(len(speeds), points)],
 		Ping:  pings[:min(len(pings), points)],
 	}, nil

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -103,6 +104,60 @@ func TestTestSavesItsResult(t *testing.T) {
 	if len(results) != 1 || results[0].Measurement != printed || results[0].Name != "office" ||
 		!results[0].HasTrace || !strings.HasPrefix(results[0].UserAgent, "Goodput (") {
 		t.Errorf("printed %+v, saved %+v", printed, results)
+	}
+}
+
+func TestTestFollowsARedirect(t *testing.T) {
+	address, store := startServer(t)
+	redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, address+r.URL.RequestURI(), http.StatusMovedPermanently)
+	}))
+	t.Cleanup(redirect.Close)
+	c, err := parseTest([]string{redirect.URL, "--name", "office"}, environment(token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.durations = speedtest.Durations{Latency: 100 * time.Millisecond, Throughput: 600 * time.Millisecond}
+	if err := c.run(t.Context(), io.Discard, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	results, err := store.Results(t.Context(), history.Viewer{SeesAll: true}, history.Page{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(results) != 1 || results[0].Name != "office" {
+		t.Errorf("saved %+v", results)
+	}
+}
+
+func TestTheTokenStaysWithItsHost(t *testing.T) {
+	var asked atomic.Bool
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked.Store(true) }))
+	t.Cleanup(other.Close)
+	elsewhere := strings.Replace(other.URL, "127.0.0.1", "localhost", 1)
+	redirect := httptest.NewServer(http.RedirectHandler(elsewhere, http.StatusFound))
+	t.Cleanup(redirect.Close)
+	c, err := parseTest([]string{redirect.URL}, environment(token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.run(t.Context(), io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "another host") {
+		t.Errorf("got %v", err)
+	}
+	if asked.Load() {
+		t.Error("the other host was asked")
+	}
+}
+
+func TestARedirectedSaveFails(t *testing.T) {
+	redirect := httptest.NewServer(http.RedirectHandler("/elsewhere", http.StatusMovedPermanently))
+	t.Cleanup(redirect.Close)
+	c, err := parseTest([]string{redirect.URL}, environment(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.save(t.Context(), history.Measurement{}, history.Trace{}); err == nil {
+		t.Error("a result that was not saved is not reported")
 	}
 }
 

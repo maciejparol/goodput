@@ -62,6 +62,38 @@ func TestRunOnABusyServer(t *testing.T) {
 	}
 }
 
+func TestRunWithoutDataFails(t *testing.T) {
+	handler := measure.NewHandler(50, slog.New(slog.DiscardHandler))
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/measure/ping", handler.Ping)
+	mux.HandleFunc("/api/measure/download", handler.Ping)
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	o, _ := options(t, 50)
+	address, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.Server = address
+	if m, _, err := Run(t.Context(), o); !errors.Is(err, ErrInterrupted) {
+		t.Errorf("got %+v, %v", m, err)
+	}
+}
+
+func TestPingDelayVaries(t *testing.T) {
+	delays := map[time.Duration]bool{}
+	for range 100 {
+		delay := pingDelay()
+		if delay < 25*ms || delay >= 75*ms {
+			t.Fatalf("waits %s", delay)
+		}
+		delays[delay] = true
+	}
+	if len(delays) == 1 {
+		t.Error("always waits the same")
+	}
+}
+
 func TestRunStops(t *testing.T) {
 	o, _ := options(t, 50)
 	ctx, cancel := context.WithTimeout(t.Context(), 400*ms)

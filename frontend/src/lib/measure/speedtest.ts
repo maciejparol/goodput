@@ -158,10 +158,12 @@ class SpeedTest {
       worker.terminate();
       this.#running.delete(worker);
     }
-    if (this.#roundTrips.length === 0) throw new SpeedTestError("interrupted");
+    const speed = meter.result();
+    if (this.#roundTrips.length === 0 || speed === 0) {
+      throw new SpeedTestError("interrupted");
+    }
     const finished = curves();
     this.#trace[direction] = finished;
-    const speed = meter.result();
     const latency = summarizeLatency(times(this.#roundTrips));
     this.#report({ phase: direction, finished: true, speed, ping: latency.ping });
     return { speed, latency, curves: finished };

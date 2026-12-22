@@ -100,6 +100,7 @@ GOODPUT_TOKEN=... goodput test --name office https://speed.example.com
 `goodput --help` lists the commands and settings, and `goodput test --help`
 the options of a test. `--json` prints the speeds in bits per second and the
 times in milliseconds. A test that fails exits with 1.
+A redirect to HTTPS is followed, but one to another host is an error.
 
 ## Behind a reverse proxy
 
@@ -125,6 +126,10 @@ also for signing in with Authelia or Authentik:
 | `GOODPUT_ADDRESS` | `:8080` | |
 | `GOODPUT_DATABASE` | `/data/goodput.db` | |
 | `GOODPUT_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
+
+One address can save 30 results in five minutes, so that a guest cannot fill
+the disk. Tests with the `GOODPUT_TOKEN` are not limited. Behind a proxy that
+is not in `GOODPUT_TRUSTED_PROXIES`, all visitors count as one address.
 
 A new hash signs everyone out, also one of the same password.
 

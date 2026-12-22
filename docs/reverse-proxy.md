@@ -5,7 +5,8 @@ connections on, and keep the `Host` header. Traefik and Caddy do both on
 their own.
 
 Set `GOODPUT_TRUSTED_PROXIES` to the proxy's address or network. Without it,
-every result carries the proxy's IP address instead of the visitor's.
+every result carries the proxy's IP address instead of the visitor's, and all
+visitors share the limit of 30 saved results in five minutes.
 
 ## Traefik
 

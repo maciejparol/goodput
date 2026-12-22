@@ -136,6 +136,29 @@ func TestGuessingIsStopped(t *testing.T) {
 	}
 }
 
+func TestSavingIsLimitedWithoutTheToken(t *testing.T) {
+	for name, options := range map[string]Options{"guest": {}, "public": {PublicResults: true}} {
+		options.Token = "0123456789abcdefghij"
+		a := newAuth(openDatabase(t), options)
+		for range maxSaves {
+			if !a.MaySave(request(stranger)) {
+				t.Fatalf("%s: refused too early", name)
+			}
+		}
+		if a.MaySave(request(stranger)) {
+			t.Errorf("%s: not limited", name)
+		}
+		if !a.MaySave(request("192.168.1.3:5000")) {
+			t.Errorf("%s: another address is refused", name)
+		}
+		r := request(stranger)
+		r.Header.Set(TokenHeader, options.Token)
+		if !a.MaySave(r) {
+			t.Errorf("%s: the token is refused", name)
+		}
+	}
+}
+
 func TestHeaderCountsOnlyFromAProxy(t *testing.T) {
 	a := newAuth(openDatabase(t), Options{Header: "Remote-User"})
 	for peer, want := range map[string]bool{proxy: true, stranger: false} {
