@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -26,31 +28,45 @@ import (
 var version = "dev"
 
 func main() {
-	if err := run(os.Args[1:]); err != nil {
+	if err := run(os.Args[1:], os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "goodput:", err)
 		os.Exit(1)
 	}
 }
 
-func run(args []string) error {
+func run(args []string, out io.Writer) error {
 	switch {
 	case len(args) == 0:
 		return withSettings(serve)
+	case args[0] == "test":
+		return runTest(args[1:], out)
+	case asksForHelp(args):
+		_, err := io.WriteString(out, help)
+		return err
+	case args[0] == "version" || args[0] == "--version":
+		_, err := fmt.Fprintln(out, version)
+		return err
 	case args[0] == "healthcheck":
 		return withSettings(healthcheck)
 	case args[0] == "hash-password":
-		return hashPassword(os.Stdin, os.Stdout, os.Stderr)
-	case args[0] == "test":
-		command, err := parseTest(args[1:], os.Getenv)
-		if err != nil {
-			return err
-		}
-		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		defer stop()
-		return command.run(ctx, os.Stdout, os.Stderr)
+		return hashPassword(os.Stdin, out, os.Stderr)
 	default:
-		return fmt.Errorf("unknown command %q", args[0])
+		return fmt.Errorf("unknown command %q, see goodput --help", args[0])
 	}
+}
+
+func runTest(args []string, out io.Writer) error {
+	command, err := parseTest(args, os.Getenv)
+	if errors.Is(err, flag.ErrHelp) {
+		_, err := io.WriteString(out, testHelp)
+		return err
+	}
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return command.run(ctx, out, os.Stderr)
 }
 
 func withSettings(command func(context.Context, config.Config) error) error {
