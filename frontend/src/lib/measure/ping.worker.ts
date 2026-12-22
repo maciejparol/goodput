@@ -1,6 +1,5 @@
+import { pingDelay } from "./latency";
 import { openSocket, post } from "./messages";
-
-const INTERVAL_MS = 50;
 
 addEventListener("message", ({ data: url }: MessageEvent<string>) => {
   const socket = openSocket(url);
@@ -14,6 +13,6 @@ addEventListener("message", ({ data: url }: MessageEvent<string>) => {
   socket.addEventListener("open", ping);
   socket.addEventListener("message", () => {
     post({ kind: "roundTrip", ms: performance.now() - sentAt });
-    setTimeout(ping, INTERVAL_MS);
+    setTimeout(ping, pingDelay());
   });
 });

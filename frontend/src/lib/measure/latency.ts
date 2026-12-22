@@ -8,6 +8,12 @@ export interface RoundTrip {
   ms: number;
 }
 
+const PING_INTERVAL_MS = 50;
+
+export function pingDelay(random = Math.random()): number {
+  return PING_INTERVAL_MS * (0.5 + random);
+}
+
 export function summarizeLatency(roundTrips: readonly number[]): Latency {
   return { ping: median(roundTrips), jitter: meanDifference(roundTrips) };
 }

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	mathrand "math/rand/v2"
 	"net/http"
 	"net/url"
 	"time"
@@ -145,10 +146,14 @@ func (t *test) ping(ctx context.Context, conn *websocket.Conn, replied chan<- st
 		if first {
 			close(replied)
 		}
-		if err := wait(ctx, pingInterval); err != nil {
+		if err := wait(ctx, pingDelay()); err != nil {
 			return err
 		}
 	}
+}
+
+func pingDelay() time.Duration {
+	return pingInterval/2 + mathrand.N(pingInterval) //nolint:gosec // not a secret
 }
 
 type streamFunc func(ctx context.Context, conn *websocket.Conn, record func(sample)) error

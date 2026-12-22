@@ -53,12 +53,14 @@ A speed is what arrived after the first two seconds, divided by the time, and
 summed over the connections. A connection that goes quiet for longer than two
 seconds has stalled, and that time counts too.
 
+The next ping leaves 25 to 75 ms after the last reply, at random. With a fixed
+pause the pings fell into step with the queue on the link and kept meeting it
+when it was short: some results were 15 ms too low.
+
 The ping under load depends on how much data waits in front of the slowest
-link, and that can differ between two programs at the same speed. In
-`mise run accuracy` the limit is on the sending machine, where Linux queues
-about two segments for each connection. The browser and the terminal get
-segments of different sizes there, so at 100 / 20 Mbps one shows 11 ms and the
-other 42. `ping`, running at the same time, shows the same.
+link. That differs between runs, and between the page and a terminal, also at
+the same speed. So `mise run accuracy` does not expect a certain ping: it runs
+`ping` during every test and compares the two.
 
 The chart has a point for every 250 ms: what arrived in that time, and the
 median ping. It is made of the same samples as the result, but shows the first
