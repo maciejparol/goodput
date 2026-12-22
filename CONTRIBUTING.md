@@ -22,7 +22,7 @@ mise run setup
 | `mise run dev` | The server, and the page at http://localhost:5173 that reloads on every change. |
 | `mise run check` | Everything CI checks: lint, types and tests. |
 | `mise run build` | One `./goodput` with the page inside. |
-| `mise run accuracy` | Compare with `iperf3` through every proxy, and check the ping under load. Needs Docker and fourteen minutes. |
+| `mise run accuracy` | Compare with `iperf3` through every proxy, and the ping under load with `ping`. Needs Docker and fourteen minutes. |
 
 ## Layout
 
@@ -30,7 +30,7 @@ mise run setup
 | --- | --- |
 | `cmd/goodput/` | Start, stop, the container's health check and `hash-password`. |
 | `internal/measure/` | The server's half of a test: three WebSocket streams. |
-| `internal/speedtest/` | The other half when a test runs from a terminal. It measures the same way as the page, so a change to one belongs in both. |
+| `internal/speedtest/` | The other half when a test runs from a terminal. It measures the same way as the page, so a change to one belongs in both. The tests of both read the same `testdata/cases.json`. |
 | `internal/server/` | The HTTP API and the page. |
 | `internal/history/`, `internal/database/` | Results, and the SQLite file with its migrations. |
 | `internal/auth/`, `internal/password/`, `internal/clientip/` | Who is signed in, the password's hash, and who is behind the proxy. |
@@ -52,6 +52,13 @@ mise run setup
 A speed is what arrived after the first two seconds, divided by the time, and
 summed over the connections. A connection that goes quiet for longer than two
 seconds has stalled, and that time counts too.
+
+The ping under load depends on how much data waits in front of the slowest
+link, and that can differ between two programs at the same speed. In
+`mise run accuracy` the limit is on the sending machine, where Linux queues
+about two segments for each connection. The browser and the terminal get
+segments of different sizes there, so at 100 / 20 Mbps one shows 11 ms and the
+other 42. `ping`, running at the same time, shows the same.
 
 The chart has a point for every 250 ms: what arrived in that time, and the
 median ping. It is made of the same samples as the result, but shows the first

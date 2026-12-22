@@ -179,12 +179,13 @@ func (t *test) throughput(
 
 	now := t.now()
 	roundTrips := t.latency.all()
-	if len(roundTrips) == 0 {
+	speed = meter.result(t.Durations.Warmup, now)
+	if len(roundTrips) == 0 || speed == 0 {
 		return 0, 0, history.Curves{}, ErrInterrupted
 	}
 	points := int(t.Durations.Throughput / traceInterval)
 	speeds, pings := meter.curve(start, traceInterval, now), pingCurve(roundTrips, start, traceInterval)
-	return meter.result(t.Durations.Warmup, now), median(times(roundTrips)), history.Curves{
+	return speed, median(times(roundTrips)), history.Curves{
 		Speed: speeds[:min(len(speeds), points)],
 		Ping:  pings[:min(len(pings), points)],
 	}, nil

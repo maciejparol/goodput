@@ -62,6 +62,24 @@ func TestRunOnABusyServer(t *testing.T) {
 	}
 }
 
+func TestRunWithoutDataFails(t *testing.T) {
+	handler := measure.NewHandler(50, slog.New(slog.DiscardHandler))
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/measure/ping", handler.Ping)
+	mux.HandleFunc("/api/measure/download", handler.Ping)
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	o, _ := options(t, 50)
+	address, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.Server = address
+	if m, _, err := Run(t.Context(), o); !errors.Is(err, ErrInterrupted) {
+		t.Errorf("got %+v, %v", m, err)
+	}
+}
+
 func TestRunStops(t *testing.T) {
 	o, _ := options(t, 50)
 	ctx, cancel := context.WithTimeout(t.Context(), 400*ms)

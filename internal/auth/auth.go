@@ -43,10 +43,17 @@ type Auth struct {
 	options  Options
 	clients  *clientip.Resolver
 	attempts *attempts
+	saves    *attempts
 }
 
 func New(db *sql.DB, options Options, clients *clientip.Resolver) *Auth {
-	return &Auth{db: db, options: options, clients: clients, attempts: newAttempts()}
+	return &Auth{
+		db:       db,
+		options:  options,
+		clients:  clients,
+		attempts: newAttempts(maxAttempts),
+		saves:    newAttempts(maxSaves),
+	}
 }
 
 func (a *Auth) HasPassword() bool {
@@ -55,6 +62,10 @@ func (a *Auth) HasPassword() bool {
 
 func (a *Auth) HasToken(r *http.Request) bool {
 	return a.options.Token != "" && equal(r.Header.Get(TokenHeader), a.options.Token)
+}
+
+func (a *Auth) MaySave(r *http.Request) bool {
+	return a.HasToken(r) || a.saves.allow(a.clients.Address(r))
 }
 
 func (a *Auth) SignedIn(r *http.Request) (bool, error) {

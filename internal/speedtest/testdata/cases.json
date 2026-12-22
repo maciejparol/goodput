@@ -1,0 +1,305 @@
+{
+  "throughput": [
+    {
+      "name": "nothing before two samples",
+      "warmup": 0,
+      "now": 1000,
+      "samples": [
+        {
+          "stream": 0,
+          "at": 10,
+          "bytes": 1000,
+          "now": 10
+        }
+      ],
+      "speed": 0
+    },
+    {
+      "name": "the warm-up is left out",
+      "warmup": 2000,
+      "now": 5000,
+      "samples": [
+        {
+          "stream": 0,
+          "at": 0,
+          "bytes": 0,
+          "now": 0
+        },
+        {
+          "stream": 0,
+          "at": 1000,
+          "bytes": 10,
+          "now": 1000
+        },
+        {
+          "stream": 0,
+          "at": 2000,
+          "bytes": 20,
+          "now": 2000
+        },
+        {
+          "stream": 0,
+          "at": 5000,
+          "bytes": 375020,
+          "now": 5000
+        }
+      ],
+      "speed": 1000000.0
+    },
+    {
+      "name": "streams add up, each on its own clock",
+      "warmup": 0,
+      "now": 2000,
+      "samples": [
+        {
+          "stream": 0,
+          "at": 0,
+          "bytes": 0,
+          "now": 0
+        },
+        {
+          "stream": 1,
+          "at": 900000,
+          "bytes": 500,
+          "now": 0
+        },
+        {
+          "stream": 0,
+          "at": 1000,
+          "bytes": 125000,
+          "now": 1000
+        },
+        {
+          "stream": 1,
+          "at": 902000,
+          "bytes": 500500,
+          "now": 2000
+        }
+      ],
+      "speed": 3000000.0
+    },
+    {
+      "name": "a short silence is not a stall",
+      "warmup": 0,
+      "now": 505500,
+      "samples": [
+        {
+          "stream": 0,
+          "at": 0,
+          "bytes": 0,
+          "now": 500000
+        },
+        {
+          "stream": 0,
+          "at": 4000,
+          "bytes": 500000,
+          "now": 504000
+        }
+      ],
+      "speed": 1000000.0
+    },
+    {
+      "name": "the time of a stall counts",
+      "warmup": 0,
+      "now": 508000,
+      "samples": [
+        {
+          "stream": 0,
+          "at": 0,
+          "bytes": 0,
+          "now": 500000
+        },
+        {
+          "stream": 0,
+          "at": 4000,
+          "bytes": 500000,
+          "now": 504000
+        }
+      ],
+      "speed": 500000.0
+    },
+    {
+      "name": "the curve starts when a stream connects",
+      "warmup": 0,
+      "now": 1350,
+      "samples": [
+        {
+          "stream": 0,
+          "at": 7000,
+          "bytes": 500,
+          "now": 1100
+        },
+        {
+          "stream": 0,
+          "at": 7100,
+          "bytes": 13000,
+          "now": 1200
+        },
+        {
+          "stream": 0,
+          "at": 7200,
+          "bytes": 50500,
+          "now": 1300
+        }
+      ],
+      "speed": 2000000.0,
+      "curve": {
+        "from": 1000,
+        "interval": 100,
+        "speeds": [0, 1000000.0, 3000000.0]
+      }
+    },
+    {
+      "name": "what comes after a pause is spread over the pause",
+      "warmup": 0,
+      "now": 400,
+      "samples": [
+        {
+          "stream": 0,
+          "at": 0,
+          "bytes": 0,
+          "now": 0
+        },
+        {
+          "stream": 0,
+          "at": 400,
+          "bytes": 25000,
+          "now": 400
+        }
+      ],
+      "speed": 500000.0,
+      "curve": {
+        "from": 0,
+        "interval": 100,
+        "speeds": [500000.0, 500000.0, 500000.0, 500000.0]
+      }
+    },
+    {
+      "name": "the curve ends with the last sample",
+      "warmup": 0,
+      "now": 2500,
+      "samples": [
+        {
+          "stream": 0,
+          "at": 0,
+          "bytes": 0,
+          "now": 0
+        },
+        {
+          "stream": 0,
+          "at": 1000,
+          "bytes": 125000,
+          "now": 1000
+        }
+      ],
+      "speed": 1000000.0,
+      "curve": {
+        "from": 0,
+        "interval": 1000,
+        "speeds": [1000000.0]
+      }
+    },
+    {
+      "name": "the curve of a stall is zero",
+      "warmup": 0,
+      "now": 4000,
+      "samples": [
+        {
+          "stream": 0,
+          "at": 0,
+          "bytes": 0,
+          "now": 0
+        },
+        {
+          "stream": 0,
+          "at": 1000,
+          "bytes": 125000,
+          "now": 1000
+        }
+      ],
+      "speed": 250000,
+      "curve": {
+        "from": 0,
+        "interval": 1000,
+        "speeds": [1000000.0, 0, 0, 0]
+      }
+    }
+  ],
+  "latency": [
+    {
+      "name": "one slow reply does not move the median",
+      "from": 1000,
+      "interval": 100,
+      "roundTrips": [
+        {
+          "at": 1010,
+          "ms": 2
+        },
+        {
+          "at": 1050,
+          "ms": 90
+        },
+        {
+          "at": 1090,
+          "ms": 3
+        },
+        {
+          "at": 1150,
+          "ms": 7.04
+        }
+      ],
+      "ping": 5.02,
+      "jitter": 59.68,
+      "curve": [3, 7]
+    },
+    {
+      "name": "waiting is filled with the reply that ended it",
+      "from": 0,
+      "interval": 100,
+      "roundTrips": [
+        {
+          "at": 50,
+          "ms": 5
+        },
+        {
+          "at": 350,
+          "ms": 300
+        }
+      ],
+      "ping": 152.5,
+      "jitter": 295,
+      "curve": [5, 300, 300, 300]
+    },
+    {
+      "name": "the median of an odd count",
+      "from": 0,
+      "interval": 100,
+      "roundTrips": [
+        {
+          "at": 10,
+          "ms": 1
+        },
+        {
+          "at": 20,
+          "ms": 4
+        },
+        {
+          "at": 30,
+          "ms": 2
+        }
+      ],
+      "ping": 2,
+      "jitter": 2.5,
+      "curve": [2]
+    },
+    {
+      "name": "nothing without replies",
+      "from": 0,
+      "interval": 100,
+      "roundTrips": [],
+      "ping": 0,
+      "jitter": 0,
+      "curve": []
+    }
+  ]
+}

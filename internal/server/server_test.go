@@ -267,6 +267,17 @@ func TestNamesNeedTheToken(t *testing.T) {
 	b.send(http.MethodPost, "/api/results", named, http.StatusForbidden)
 }
 
+func TestAFloodOfResultsIsStopped(t *testing.T) {
+	b := newBrowser(t, newServer(t, auth.Options{}))
+	for range 30 {
+		b.send(http.MethodPost, "/api/results", measured, http.StatusCreated)
+	}
+	b.send(http.MethodPost, "/api/results", measured, http.StatusTooManyRequests)
+	if total := get[resultPage](b, "/api/results").Total; total != 30 {
+		t.Errorf("saved %d", total)
+	}
+}
+
 func TestPagesOfResults(t *testing.T) {
 	b := newBrowser(t, newServer(t, auth.Options{}))
 	for range listPageSize + 1 {
@@ -283,7 +294,9 @@ func TestPagesOfResults(t *testing.T) {
 }
 
 func TestExport(t *testing.T) {
-	b := newBrowser(t, newServer(t, auth.Options{}))
+	const token = "0123456789abcdefghij"
+	b := newBrowser(t, newServer(t, auth.Options{Token: token}))
+	b.header.Set(auth.TokenHeader, token)
 	const count = exportPageSize + 1
 	for range count {
 		b.send(http.MethodPost, "/api/results", measured, http.StatusCreated)

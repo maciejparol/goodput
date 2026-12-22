@@ -34,7 +34,11 @@ const TOLERANCE = 0.05;
 const TOLERANCE_MEGABITS = 0.1;
 
 const QUEUE_MS = 50;
-const PING_TOLERANCE_MS = 20;
+const PING_TOLERANCE = 0.2;
+const PING_TOLERANCE_MS = 10;
+
+const UPLOAD_SECONDS = { from: -9, to: -1 };
+const DOWNLOAD_SECONDS = { from: -19.5, to: -11.5 };
 
 const run = promisify(execFile);
 
@@ -79,6 +83,43 @@ async function iperf(service: string): Promise<Speeds> {
   return { upload: await measure(), download: await measure("--reverse") };
 }
 
+interface Pings {
+  download: number;
+  upload: number;
+}
+
+async function withPing(
+  service: string,
+  test: () => Promise<Result>,
+): Promise<[Result, Pings]> {
+  const log = "/tmp/ping.log";
+  await shell(
+    "browser-net",
+    `ping -D -i 0.1 ${service} > ${log} 2>&1 & echo $! > /tmp/ping.pid`,
+  );
+  const result = await test();
+  const output = await shell(
+    "browser-net",
+    `date +%s.%N; kill "$(cat /tmp/ping.pid)"; cat ${log}`,
+  );
+  const finishedAt = parseFloat(output);
+  const replies = [...output.matchAll(/^\[([\d.]+)\].* time=([\d.]+) ms/gm)].map(
+    ([, at, ms]) => ({ at: Number(at) - finishedAt, ms: Number(ms) }),
+  );
+  const during = ({ from, to }: { from: number; to: number }): number =>
+    median(replies.filter(({ at }) => at >= from && at <= to).map(({ ms }) => ms));
+  return [
+    result,
+    { download: during(DOWNLOAD_SECONDS), upload: during(UPLOAD_SECONDS) },
+  ];
+}
+
+function median(values: number[]): number {
+  const middle = values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
+  if (middle === undefined) throw new Error("ping got no replies");
+  return middle;
+}
+
 async function goodput(url: string): Promise<Result> {
   return inMegabits(await compose("exec", "-T", "browser", "node", "browser.ts", url));
 }
@@ -98,13 +139,17 @@ function inMegabits(output: string): Result {
   };
 }
 
-function print(name: string, measured: Result, reference: Speeds, link: Speeds): void {
+function print(
+  name: string,
+  [measured, pings]: [Result, Pings],
+  reference: Speeds,
+): void {
   console.log(
     name.padEnd(8),
     `down ${compare(measured.download, reference.download)}`.padEnd(34),
-    checkPing(measured.downloadPing, link.download).padEnd(22),
+    checkPing(measured.downloadPing, pings.download).padEnd(20),
     `up ${compare(measured.upload, reference.upload)}`.padEnd(34),
-    checkPing(measured.uploadPing, link.upload),
+    checkPing(measured.uploadPing, pings.upload),
   );
 }
 
@@ -117,25 +162,25 @@ function compare(measured: number, reference: number): string {
   return `${measured.toFixed(1)} vs ${reference.toFixed(1)} (${sign}${percent}%)`;
 }
 
-function checkPing(measured: number, megabits: number): string {
-  const burstMs = (burstKilobytes(megabits) * 1024 * 8) / (megabits * 1000);
-  const longest = QUEUE_MS + burstMs + PING_TOLERANCE_MS;
-  const tooLong = measured > longest;
-  if (tooLong) process.exitCode = 1;
-  return `ping ${measured.toFixed(0)} ms${tooLong ? ` (over ${longest.toFixed(0)})` : ""}`;
+function checkPing(measured: number, reference: number): string {
+  const tolerance = PING_TOLERANCE_MS + PING_TOLERANCE * reference;
+  if (Math.abs(measured - reference) > tolerance) process.exitCode = 1;
+  return `ping ${measured.toFixed(0)} vs ${reference.toFixed(0)} ms`;
 }
 
 try {
   await compose("up", "--detach", "--build", "--wait");
   for (const link of links) {
-    console.log(`\n${link.download} down / ${link.upload} up Mbps: goodput vs iperf3`);
+    console.log(
+      `\n${link.download} down / ${link.upload} up Mbps: goodput vs iperf3 and ping`,
+    );
     for (const { service, url } of targets) {
       await limit(service, "browser", link.download);
       await limit("browser", service, link.upload);
       const reference = await iperf(service);
-      print(service, await goodput(url), reference, link);
+      print(service, await withPing(service, () => goodput(url)), reference);
       if (service === "goodput") {
-        print("terminal", await terminal(url), reference, link);
+        print("terminal", await withPing(service, () => terminal(url)), reference);
       }
     }
   }

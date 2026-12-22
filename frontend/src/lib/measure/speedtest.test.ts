@@ -89,6 +89,14 @@ describe("runSpeedTest", () => {
     expect(await outcome).toMatchObject({ failure: "interrupted" });
   });
 
+  it("does not take a download without data for a speed of zero", async () => {
+    const { outcome } = start();
+    await vi.advanceTimersByTimeAsync(2000);
+    FakeWorker.connectMs = Infinity;
+    await vi.runAllTimersAsync();
+    expect(await outcome).toMatchObject({ failure: "interrupted" });
+  });
+
   it.each([
     [
       "a stream that fails",

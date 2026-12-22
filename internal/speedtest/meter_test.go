@@ -1,96 +1,102 @@
 package speedtest
 
 import (
+	"encoding/json"
+	"math"
+	"os"
 	"slices"
 	"testing"
 	"time"
 )
 
-const (
-	ms            = time.Millisecond
-	megabitPerSec = 125_000
-)
+const ms = time.Millisecond
 
-func TestResultLeavesTheWarmupOut(t *testing.T) {
-	m := newMeter()
-	m.record(0, sample{0, 0}, 0)
-	m.record(0, sample{10, time.Second}, time.Second)
-	m.record(0, sample{20, 2 * time.Second}, 2*time.Second)
-	m.record(0, sample{20 + 3*megabitPerSec, 5 * time.Second}, 5*time.Second)
-	if got := m.result(2*time.Second, 5*time.Second); got != 1e6 {
-		t.Errorf("got %f", got)
+type cases struct {
+	Throughput []struct {
+		Name    string
+		Warmup  time.Duration
+		Now     time.Duration
+		Samples []struct {
+			Stream int
+			At     time.Duration
+			Bytes  int64
+			Now    time.Duration
+		}
+		Speed float64
+		Curve *struct {
+			From     time.Duration
+			Interval time.Duration
+			Speeds   []float64
+		}
+	}
+	Latency []struct {
+		Name       string
+		From       time.Duration
+		Interval   time.Duration
+		RoundTrips []struct {
+			At time.Duration
+			Ms float64
+		}
+		Ping   float64
+		Jitter float64
+		Curve  []float64
 	}
 }
 
-func TestResultAddsStreamsEachOnItsOwnClock(t *testing.T) {
-	m := newMeter()
-	m.record(0, sample{0, 0}, 0)
-	m.record(1, sample{500, 900 * time.Second}, 0)
-	m.record(0, sample{megabitPerSec, time.Second}, time.Second)
-	m.record(1, sample{500 + 4*megabitPerSec, 902 * time.Second}, 2*time.Second)
-	if got := m.result(0, 2*time.Second); got != 3e6 {
-		t.Errorf("got %f", got)
+func readCases(t *testing.T) cases {
+	t.Helper()
+	content, err := os.ReadFile("testdata/cases.json")
+	if err != nil {
+		t.Fatal(err)
 	}
+	var c cases
+	if err := json.Unmarshal(content, &c); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Throughput) == 0 || len(c.Latency) == 0 {
+		t.Fatal("no cases")
+	}
+	return c
 }
 
-func TestResultCountsTheTimeOfAStall(t *testing.T) {
-	m := newMeter()
-	m.record(0, sample{0, 0}, 0)
-	m.record(0, sample{4 * megabitPerSec, 4 * time.Second}, 4*time.Second)
-	if got := m.result(0, 5500*ms); got != 1e6 {
-		t.Errorf("before the stall counts: %f", got)
-	}
-	if got := m.result(0, 8*time.Second); got != 0.5e6 {
-		t.Errorf("stalled: %f", got)
-	}
-}
+func near(a, b float64) bool { return math.Abs(a-b) < 1e-6 }
 
-func TestResultOfNothingIsZero(t *testing.T) {
-	m := newMeter()
-	m.record(0, sample{1000, 10 * ms}, 10*ms)
-	if got := m.result(0, time.Second); got != 0 {
-		t.Errorf("got %f", got)
-	}
-}
-
-func TestCurve(t *testing.T) {
-	m := newMeter()
-	m.record(0, sample{500, 7000 * ms}, 1100*ms)
-	m.record(0, sample{500 + 100*125, 7100 * ms}, 1200*ms)
-	m.record(0, sample{500 + 400*125, 7200 * ms}, 1300*ms)
-	if got := m.curve(1000*ms, 100*ms, 1350*ms); !slices.Equal(got, []float64{0, 1e6, 3e6}) {
-		t.Errorf("got %v", got)
-	}
-}
-
-func TestCurveOfAStallIsZero(t *testing.T) {
-	m := newMeter()
-	m.record(0, sample{0, 0}, 0)
-	m.record(0, sample{megabitPerSec, time.Second}, time.Second)
-	if got := m.curve(0, time.Second, 4*time.Second); !slices.Equal(got, []float64{1e6, 0, 0, 0}) {
-		t.Errorf("got %v", got)
+func TestThroughput(t *testing.T) {
+	for _, c := range readCases(t).Throughput {
+		t.Run(c.Name, func(t *testing.T) {
+			m := newMeter()
+			for _, s := range c.Samples {
+				m.record(s.Stream, sample{bytes: s.Bytes, at: s.At * ms}, s.Now*ms)
+			}
+			if got := m.result(c.Warmup*ms, c.Now*ms); !near(got, c.Speed) {
+				t.Errorf("speed %f, want %f", got, c.Speed)
+			}
+			if c.Curve == nil {
+				return
+			}
+			if got := m.curve(c.Curve.From*ms, c.Curve.Interval*ms, c.Now*ms); !slices.Equal(got, c.Curve.Speeds) {
+				t.Errorf("curve %v, want %v", got, c.Curve.Speeds)
+			}
+		})
 	}
 }
 
 func TestLatency(t *testing.T) {
-	if got := median([]float64{2, 1, 90, 3, 2}); got != 2 {
-		t.Errorf("median %f", got)
-	}
-	if got := median([]float64{4, 1, 3, 2}); got != 2.5 {
-		t.Errorf("median of an even count %f", got)
-	}
-	if got := meanDifference([]float64{1, 4, 2}); got != 2.5 {
-		t.Errorf("mean difference %f", got)
-	}
-}
-
-func TestPingCurve(t *testing.T) {
-	got := pingCurve([]roundTrip{{1010 * ms, 2}, {1050 * ms, 90}, {1090 * ms, 3}, {1150 * ms, 7.04}}, 1000*ms, 100*ms)
-	if !slices.Equal(got, []float64{3, 7}) {
-		t.Errorf("got %v", got)
-	}
-	got = pingCurve([]roundTrip{{50 * ms, 5}, {350 * ms, 300}}, 0, 100*ms)
-	if !slices.Equal(got, []float64{5, 300, 300, 300}) {
-		t.Errorf("while waiting: %v", got)
+	for _, c := range readCases(t).Latency {
+		t.Run(c.Name, func(t *testing.T) {
+			var roundTrips []roundTrip
+			for _, trip := range c.RoundTrips {
+				roundTrips = append(roundTrips, roundTrip{at: trip.At * ms, ms: trip.Ms})
+			}
+			if got := median(times(roundTrips)); !near(got, c.Ping) {
+				t.Errorf("ping %f, want %f", got, c.Ping)
+			}
+			if got := meanDifference(times(roundTrips)); !near(got, c.Jitter) {
+				t.Errorf("jitter %f, want %f", got, c.Jitter)
+			}
+			if got := pingCurve(roundTrips, c.From*ms, c.Interval*ms); !slices.Equal(got, c.Curve) {
+				t.Errorf("curve %v, want %v", got, c.Curve)
+			}
+		})
 	}
 }
