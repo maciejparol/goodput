@@ -37,6 +37,20 @@ func dial(t *testing.T, url string) *websocket.Conn {
 	return conn
 }
 
+func echo(t *testing.T, conn *websocket.Conn, want string) {
+	t.Helper()
+	if err := conn.Write(t.Context(), websocket.MessageText, []byte(want)); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	_, got, err := conn.Read(t.Context())
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if string(got) != want {
+		t.Errorf("sent %q, got %q back", want, got)
+	}
+}
+
 func readReport(t *testing.T, conn *websocket.Conn) Report {
 	t.Helper()
 	_, message, err := conn.Read(t.Context())
@@ -137,23 +151,13 @@ func TestPayloadDoesNotCompress(t *testing.T) {
 
 func TestPingEchoes(t *testing.T) {
 	conn := dial(t, newServer(t)+"/ping")
-	for _, want := range []string{"1", "2"} {
-		if err := conn.Write(t.Context(), websocket.MessageText, []byte(want)); err != nil {
-			t.Fatalf("write: %v", err)
-		}
-		_, got, err := conn.Read(t.Context())
-		if err != nil {
-			t.Fatalf("read: %v", err)
-		}
-		if string(got) != want {
-			t.Errorf("sent %q, got %q back", want, got)
-		}
-	}
+	echo(t, conn, "1")
+	echo(t, conn, "2")
 }
 
 func TestStreamsAreLimited(t *testing.T) {
 	url := newServer(t)
-	dial(t, url+"/ping")
+	echo(t, dial(t, url+"/ping"), "1")
 
 	_, _, err := dial(t, url+"/ping").Read(t.Context())
 	if got := websocket.CloseStatus(err); got != websocket.StatusTryAgainLater {
