@@ -28,6 +28,35 @@ run = "pnpm --dir frontend dev"
 description = "Build the page and the server into ./goodput"
 run = ["pnpm --dir frontend build", "go build -trimpath -o goodput ./cmd/goodput"]
 
+[tasks.package]
+description = "Build the programs for Linux, macOS and Windows, and the list of what they contain (SBOM) into ./release"
+tools = { syft = "1.57" }
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+version=${VERSION:-dev}
+rm -rf release
+mkdir release
+
+pnpm --dir frontend build
+for platform in linux/amd64 linux/arm64 linux/arm darwin/amd64 darwin/arm64 windows/amd64; do
+  os=${platform%/*} arch=${platform#*/}
+  file=release/goodput-$os-$arch
+  [ "$os" != windows ] || file=$file.exe
+  CGO_ENABLED=0 GOOS=$os GOARCH=$arch GOARM=6 go build -trimpath -buildvcs=false \
+    -ldflags "-s -w -X main.version=$version" -o "$file" ./cmd/goodput
+done
+
+contents=$(mktemp -d)
+trap 'rm -rf "$contents"' EXIT
+cp release/goodput-*-* frontend/package.json frontend/pnpm-lock.yaml "$contents"
+pnpm --dir "$contents" install --prod --frozen-lockfile
+syft scan "dir:$contents" --source-name goodput --source-version "$version" \
+  --override-default-catalogers go-module-binary-cataloger,javascript-package-cataloger \
+  --output spdx-json=release/goodput.spdx.json
+(cd release && shasum -a 256 goodput* > SHA256SUMS)
+'''
+
 [tasks.lint]
 description = "Run every pre-commit hook on the whole repository"
 run = "pre-commit run --all-files"
@@ -47,5 +76,5 @@ description = "Lint and test, as CI does"
 depends = ["lint", "test"]
 
 [tasks.accuracy]
-description = "Compare with iperf3 through Traefik, nginx, Caddy and HAProxy (Docker, 12 minutes)"
+description = "Compare with iperf3 through Traefik, nginx, Caddy and HAProxy (Docker, 14 minutes)"
 run = "node e2e/accuracy.ts"

@@ -20,6 +20,8 @@ import (
 const (
 	SessionLifetime = 30 * 24 * time.Hour
 
+	TokenHeader = "Goodput-Token"
+
 	cookieName = "goodput_session"
 )
 
@@ -33,6 +35,7 @@ type Options struct {
 	PasswordHash  password.Hash
 	Header        string
 	PublicResults bool
+	Token         string
 }
 
 type Auth struct {
@@ -48,6 +51,10 @@ func New(db *sql.DB, options Options, clients *clientip.Resolver) *Auth {
 
 func (a *Auth) HasPassword() bool {
 	return !a.options.PasswordHash.IsZero()
+}
+
+func (a *Auth) HasToken(r *http.Request) bool {
+	return a.options.Token != "" && equal(r.Header.Get(TokenHeader), a.options.Token)
 }
 
 func (a *Auth) SignedIn(r *http.Request) (bool, error) {

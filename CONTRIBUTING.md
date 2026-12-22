@@ -22,7 +22,7 @@ mise run setup
 | `mise run dev` | The server, and the page at http://localhost:5173 that reloads on every change. |
 | `mise run check` | Everything CI checks: lint, types and tests. |
 | `mise run build` | One `./goodput` with the page inside. |
-| `mise run accuracy` | Compare with `iperf3` through every proxy, and check the ping under load. Needs Docker and twelve minutes. |
+| `mise run accuracy` | Compare with `iperf3` through every proxy, and check the ping under load. Needs Docker and fourteen minutes. |
 
 ## Layout
 
@@ -30,6 +30,7 @@ mise run setup
 | --- | --- |
 | `cmd/goodput/` | Start, stop, the container's health check and `hash-password`. |
 | `internal/measure/` | The server's half of a test: three WebSocket streams. |
+| `internal/speedtest/` | The other half when a test runs from a terminal. It measures the same way as the page, so a change to one belongs in both. |
 | `internal/server/` | The HTTP API and the page. |
 | `internal/history/`, `internal/database/` | Results, and the SQLite file with its migrations. |
 | `internal/auth/`, `internal/password/`, `internal/clientip/` | Who is signed in, the password's hash, and who is behind the proxy. |
@@ -79,6 +80,7 @@ two seconds too.
 
 ## Releasing
 
-Every merge to `main` updates a draft under **Releases**, with the notes and
-the next version. Publishing the draft creates the tag and publishes the
-image to `ghcr.io/maciejparol/goodput`.
+Every merge to `main` updates a draft under **Releases**, with the notes, the
+next version and the programs. Wait for the *Release draft* workflow before
+publishing: a published release cannot get more files. Publishing the draft
+creates the tag and publishes the image to `ghcr.io/maciejparol/goodput`.

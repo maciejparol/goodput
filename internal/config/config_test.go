@@ -117,13 +117,14 @@ func TestLoadNamesEveryMistake(t *testing.T) {
 		"GOODPUT_PASSWORD_HASH_FILE": "/run/secrets/b",
 		"GOODPUT_PUBLIC_RESULTS":     "maybe",
 		"GOODPUT_LOG_LEVEL":          "loud",
+		"GOODPUT_TOKEN":              "short",
 	})
 	if err == nil {
 		t.Fatal("accepted")
 	}
 	for _, name := range []string{
 		"GOODPUT_MAX_STREAMS", "GOODPUT_CHART_DAYS", "GOODPUT_RESULT_DAYS", "GOODPUT_TRUSTED_PROXIES", "GOODPUT_PASSWORD_HASH_FILE",
-		"GOODPUT_PUBLIC_RESULTS", "GOODPUT_LOG_LEVEL",
+		"GOODPUT_PUBLIC_RESULTS", "GOODPUT_LOG_LEVEL", "GOODPUT_TOKEN",
 	} {
 		if !strings.Contains(err.Error(), name) {
 			t.Errorf("%s is missing from %q", name, err)

@@ -19,6 +19,7 @@ var (
 		{"Linux", "Linux"},
 	}
 	browsers = []struct{ token, name string }{
+		{"Goodput ", "Goodput"},
 		{"Edg/", "Edge"},
 		{"EdgA/", "Edge"},
 		{"EdgiOS/", "Edge"},

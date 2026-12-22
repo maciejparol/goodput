@@ -188,6 +188,9 @@ importers:
       '@fontsource-variable/archivo':
         specifier: 5.3.1
         version: 5.3.1
+      svelte:
+        specifier: 5.61.0
+        version: 5.61.0(@typescript-eslint/types@8.75.0)
     devDependencies:
       '@eslint/js':
         specifier: 10.0.1
@@ -213,9 +216,6 @@ importers:
       prettier-plugin-svelte:
         specifier: 4.2.0
         version: 4.2.0(prettier@3.10.3)(svelte@5.61.0(@typescript-eslint/types@8.75.0))
-      svelte:
-        specifier: 5.61.0
-        version: 5.61.0(@typescript-eslint/types@8.75.0)
       svelte-check:
         specifier: 4.8.0
         version: 4.8.0(picomatch@4.0.7)(svelte@5.61.0(@typescript-eslint/types@8.75.0))(typescript@6.0.3)

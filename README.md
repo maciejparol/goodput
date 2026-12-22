@@ -66,6 +66,40 @@ password and not the hash.
 With a folder instead of a volume, give it to the user the container runs as:
 `chown 65532:65532 ./data`.
 
+## From a terminal
+
+The same program can run a test without a browser: on a Raspberry Pi, from
+cron, or in Home Assistant.
+
+```sh
+docker run --rm ghcr.io/maciejparol/goodput:latest test https://speed.example.com
+```
+
+```
+Ping      3.1 ms
+Download  612 Mbps, ping 9.4 ms
+Upload    287 Mbps, ping 24 ms
+```
+
+Without Docker, download the program for your system from
+[Releases](https://github.com/maciejparol/goodput/releases). It is one file
+that needs nothing else, on any Linux distribution. `linux-arm` is for a
+32-bit Raspberry Pi OS. Each release has checksums, an SBOM and signed build
+provenance, which `gh attestation verify goodput-linux-amd64 --repo
+maciejparol/goodput` checks. On macOS and Windows use the program and not Docker,
+whose virtual machine can lower the result.
+
+The result goes to the history, where you see it when signed in. To give it a
+name, set the same `GOODPUT_TOKEN` on the server and where the test runs;
+`openssl rand -hex 32` makes one:
+
+```sh
+GOODPUT_TOKEN=... goodput test --name office https://speed.example.com
+```
+
+`--json` prints the speeds in bits per second and the times in milliseconds. A
+test that fails exits with 1.
+
 ## Behind a reverse proxy
 
 Traefik and Caddy need nothing special. nginx has to be told to pass
@@ -82,6 +116,7 @@ also for signing in with Authelia or Authentik:
 | `GOODPUT_USERNAME` | `admin` | |
 | `GOODPUT_TRUSTED_PROXIES` | | Addresses and networks of your reverse proxies, separated by commas: `172.30.0.0/24,10.0.0.5`. |
 | `GOODPUT_AUTH_HEADER` | | Header with the user your proxy has signed in, such as `Remote-User`. [Read this first](docs/reverse-proxy.md#signing-in-through-the-proxy). |
+| `GOODPUT_TOKEN` | | Lets [tests from a terminal](#from-a-terminal) name their results. At least 20 characters. It does not let anyone see or delete results. |
 | `GOODPUT_PUBLIC_RESULTS` | `false` | With `true`, **everyone sees and may delete every result**, so it cannot be combined with signing in. |
 | `GOODPUT_MAX_STREAMS` | `50` | Connections for all tests together. One test uses five. |
 | `GOODPUT_CHART_DAYS` | `30` | How long the chart of a test is kept. The result stays. `0` keeps charts as long as their results. |

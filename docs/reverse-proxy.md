@@ -138,8 +138,10 @@ labels:
 > the middleware covers only some paths, anyone can send `Remote-User`
 > themselves and see and delete every result.
 
-Nobody can run a test without an account then. To let guests test and keep
-the list to yourself, use `GOODPUT_PASSWORD_HASH` instead.
+Nobody can run a test without an account then, and neither can
+`goodput test` through the proxy: give it an address that goes straight to
+Goodput. To let guests test and keep the list to yourself, use
+`GOODPUT_PASSWORD_HASH` instead.
 
 ## When it does not work
 
