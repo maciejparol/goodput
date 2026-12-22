@@ -49,7 +49,7 @@ func list(t *testing.T, s *Store, viewer Viewer, page Page) []Result {
 func TestSavedResultComesBackWhole(t *testing.T) {
 	s := newStore(t)
 	want, err := s.Save(t.Context(),
-		Client{DeviceID: laptop, Address: "fd00::1", UserAgent: "Firefox/145.0"},
+		Client{Name: "office", DeviceID: laptop, Address: "fd00::1", UserAgent: "Firefox/145.0"},
 		Measurement{Download: 940e6, Upload: 930e6, Ping: 1.5, Jitter: 0.25, DownloadPing: 12, UploadPing: 8}, nil)
 	if err != nil {
 		t.Fatal(err)

@@ -12,6 +12,8 @@ import (
 	"github.com/maciejparol/goodput/internal/password"
 )
 
+const minTokenLength = 20
+
 type Config struct {
 	Address        string
 	Database       string
@@ -23,6 +25,7 @@ type Config struct {
 	PasswordHash   password.Hash
 	AuthHeader     string
 	PublicResults  bool
+	Token          string
 	LogLevel       slog.Level
 }
 
@@ -39,6 +42,7 @@ func Load(getenv func(string) string) (Config, error) {
 		Database:   withDefault("GOODPUT_DATABASE", "/data/goodput.db"),
 		Username:   withDefault("GOODPUT_USERNAME", "admin"),
 		AuthHeader: getenv("GOODPUT_AUTH_HEADER"),
+		Token:      getenv("GOODPUT_TOKEN"),
 	}
 
 	var errs []error
@@ -63,6 +67,9 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if err := c.LogLevel.UnmarshalText([]byte(withDefault("GOODPUT_LOG_LEVEL", "info"))); err != nil {
 		errs = append(errs, fmt.Errorf("GOODPUT_LOG_LEVEL: %w", err))
+	}
+	if c.Token != "" && len(c.Token) < minTokenLength {
+		errs = append(errs, fmt.Errorf("GOODPUT_TOKEN: shorter than %d characters, so it could be guessed", minTokenLength))
 	}
 	if c.AuthHeader != "" && len(c.TrustedProxies) == 0 {
 		errs = append(errs, errors.New(

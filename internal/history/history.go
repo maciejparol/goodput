@@ -14,7 +14,7 @@ var ErrNotFound = errors.New("not found")
 
 const (
 	selectResults = `
-		SELECT id, device_id, created_at, address, user_agent,
+		SELECT id, name, device_id, created_at, address, user_agent,
 		       download, upload, ping, jitter, download_ping, upload_ping,
 		       EXISTS (SELECT 1 FROM traces WHERE result_id = results.id)
 		FROM results
@@ -37,6 +37,7 @@ type Measurement struct {
 }
 
 type Client struct {
+	Name      string `json:"name"`
 	DeviceID  string `json:"-"`
 	Address   string `json:"address"`
 	UserAgent string `json:"userAgent"`
@@ -84,11 +85,11 @@ func (s *Store) Save(ctx context.Context, client Client, m Measurement, trace *T
 
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO results (
-			device_id, created_at, address, user_agent,
+			name, device_id, created_at, address, user_agent,
 			download, upload, ping, jitter, download_ping, upload_ping
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		RETURNING id`,
-		client.DeviceID, result.CreatedAt.UnixMilli(), client.Address, client.UserAgent,
+		client.Name, client.DeviceID, result.CreatedAt.UnixMilli(), client.Address, client.UserAgent,
 		m.Download, m.Upload, m.Ping, m.Jitter, m.DownloadPing, m.UploadPing,
 	).Scan(&result.ID)
 	if err != nil {
@@ -125,7 +126,7 @@ func (s *Store) Results(ctx context.Context, viewer Viewer, page Page) ([]Result
 		var r Result
 		var createdAt int64
 		err := rows.Scan(
-			&r.ID, &r.DeviceID, &createdAt, &r.Address, &r.UserAgent,
+			&r.ID, &r.Name, &r.DeviceID, &createdAt, &r.Address, &r.UserAgent,
 			&r.Download, &r.Upload, &r.Ping, &r.Jitter, &r.DownloadPing, &r.UploadPing,
 			&r.HasTrace,
 		)

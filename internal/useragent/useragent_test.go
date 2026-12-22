@@ -16,8 +16,9 @@ func TestParse(t *testing.T) {
 			"Windows", "Edge", "143",
 		},
 		"Mozilla/5.0 (X11; Linux x86_64; rv:145.0) Gecko/20100101 Firefox/145.0": {"Linux", "Firefox", "145"},
-		"curl/8.17.0": {},
-		"Firefox/":    {Browser: "Firefox"},
+		"Goodput (Linux; arm64) 1.2.0":                                           {"Linux", "Goodput", ""},
+		"curl/8.17.0":                                                            {},
+		"Firefox/":                                                               {Browser: "Firefox"},
 	}
 	for header, want := range tests {
 		if got := Parse(header); got != want {

@@ -62,6 +62,10 @@ services:
       - .:/e2e:ro
     networks: [link]
 
+  terminal:
+    build: ..
+    network_mode: service:browser
+
   browser-net: &net
     image: nicolaka/netshoot:v0.17
     command: sleep infinity

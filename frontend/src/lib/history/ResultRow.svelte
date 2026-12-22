@@ -12,12 +12,14 @@
 
   const { result, onremove }: Props = $props();
 
+  const isTerminal = $derived(result.browser === "Goodput");
   const isHandheld = $derived(["iPhone", "iPad", "Android"].includes(result.system));
-  const name = $derived(
+  const device = $derived(
     [result.system, result.browser].filter(Boolean).join(", ") || t.unknownDevice,
   );
 
   const details = $derived([
+    ...(result.name ? [[t.device, device] as const] : []),
     [t.address, result.address],
     [t.jitter, formatMs(result.jitter)],
     [t.pingDownload, formatMs(result.downloadPing)],
@@ -54,7 +56,10 @@
 <details ontoggle={(event) => showTrace(event.currentTarget.open)}>
   <summary>
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      {#if isHandheld}
+      {#if isTerminal}
+        <rect x="3" y="4.5" width="18" height="15" rx="2" />
+        <path d="m7 9.5 3 2.5-3 2.5M12.5 15h4" />
+      {:else if isHandheld}
         <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
         <path d="M11 18.5h2" />
       {:else}
@@ -63,7 +68,7 @@
       {/if}
     </svg>
     <span class="who">
-      <span class="name">{name}</span>
+      <span class="name">{result.name || device}</span>
       <span class="time">{formatTime(result.createdAt)}</span>
     </span>
     {@render figure(t.download, "download", splitSpeed(result.download))}

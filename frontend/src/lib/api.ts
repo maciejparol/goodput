@@ -10,6 +10,7 @@ export interface Session {
 export interface Result extends Measurement {
   id: number;
   createdAt: string;
+  name: string;
   address: string;
   system: string;
   browser: string;

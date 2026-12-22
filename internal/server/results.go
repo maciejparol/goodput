@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+	"unicode/utf8"
 
 	"github.com/maciejparol/goodput/internal/history"
 	"github.com/maciejparol/goodput/internal/useragent"
@@ -14,6 +15,7 @@ const (
 	listPageSize       = 10
 	exportPageSize     = 100
 	maxUserAgentLength = 500
+	maxNameLength      = 50
 )
 
 type namedResult struct {
@@ -32,6 +34,7 @@ type finishedTest struct {
 	history.Measurement
 
 	Trace *history.Trace `json:"trace"`
+	Name  string         `json:"name"`
 }
 
 func withNames(result history.Result) namedResult {
@@ -84,7 +87,15 @@ func (s *Server) saveResult(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
+	if test.Name != "" && !s.Auth.HasToken(r) {
+		return statusError{http.StatusForbidden, "a name needs the server's GOODPUT_TOKEN"}
+	}
+	if utf8.RuneCountInString(test.Name) > maxNameLength {
+		return statusError{http.StatusBadRequest, "the name is too long"}
+	}
+
 	result, err := s.History.Save(r.Context(), history.Client{
+		Name:      test.Name,
 		DeviceID:  viewer.DeviceID,
 		Address:   s.Clients.Address(r).String(),
 		UserAgent: r.UserAgent()[:min(len(r.UserAgent()), maxUserAgentLength)],
@@ -130,7 +141,7 @@ func (s *Server) deleteResult(w http.ResponseWriter, r *http.Request) error {
 var csvHeader = []string{
 	"time", "system", "browser", "address",
 	"download_mbps", "upload_mbps",
-	"ping_ms", "jitter_ms", "download_ping_ms", "upload_ping_ms",
+	"ping_ms", "jitter_ms", "download_ping_ms", "upload_ping_ms", "name",
 }
 
 func (s *Server) exportResults(w http.ResponseWriter, r *http.Request) error {
@@ -179,5 +190,6 @@ func csvRecord(result history.Result) []string {
 		number(named.Jitter),
 		number(named.DownloadPing),
 		number(named.UploadPing),
+		named.Name,
 	}
 }

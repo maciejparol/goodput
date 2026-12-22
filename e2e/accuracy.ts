@@ -80,13 +80,32 @@ async function iperf(service: string): Promise<Speeds> {
 }
 
 async function goodput(url: string): Promise<Result> {
-  const output = await compose("exec", "-T", "browser", "node", "browser.ts", url);
+  return inMegabits(await compose("exec", "-T", "browser", "node", "browser.ts", url));
+}
+
+async function terminal(url: string): Promise<Result> {
+  return inMegabits(
+    await compose("exec", "-T", "terminal", "/goodput", "test", "--json", url),
+  );
+}
+
+function inMegabits(output: string): Result {
   const result = JSON.parse(output) as Result;
   return {
     ...result,
     download: result.download / 1e6,
     upload: result.upload / 1e6,
   };
+}
+
+function print(name: string, measured: Result, reference: Speeds, link: Speeds): void {
+  console.log(
+    name.padEnd(8),
+    `down ${compare(measured.download, reference.download)}`.padEnd(34),
+    checkPing(measured.downloadPing, link.download).padEnd(22),
+    `up ${compare(measured.upload, reference.upload)}`.padEnd(34),
+    checkPing(measured.uploadPing, link.upload),
+  );
 }
 
 function compare(measured: number, reference: number): string {
@@ -114,14 +133,10 @@ try {
       await limit(service, "browser", link.download);
       await limit("browser", service, link.upload);
       const reference = await iperf(service);
-      const measured = await goodput(url);
-      console.log(
-        service.padEnd(8),
-        `down ${compare(measured.download, reference.download)}`.padEnd(34),
-        checkPing(measured.downloadPing, link.download).padEnd(22),
-        `up ${compare(measured.upload, reference.upload)}`.padEnd(34),
-        checkPing(measured.uploadPing, link.upload),
-      );
+      print(service, await goodput(url), reference, link);
+      if (service === "goodput") {
+        print("terminal", await terminal(url), reference, link);
+      }
     }
   }
 } finally {

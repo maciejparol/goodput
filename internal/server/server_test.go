@@ -240,6 +240,33 @@ func TestBadRequests(t *testing.T) {
 	}
 }
 
+func TestNamesNeedTheToken(t *testing.T) {
+	const token = "0123456789abcdefghij"
+	named := strings.TrimSuffix(measured, "}") + `,"name":"office"}`
+	b := newBrowser(t, newServer(t, auth.Options{Token: token}))
+
+	for _, wrong := range []string{"", "0123456789abcdefghiX"} {
+		b.header.Set(auth.TokenHeader, wrong)
+		if get[session](b, "/api/session").TokenAccepted {
+			t.Errorf("accepted %q", wrong)
+		}
+		b.send(http.MethodPost, "/api/results", named, http.StatusForbidden)
+	}
+	b.header.Set(auth.TokenHeader, token)
+	if got := get[session](b, "/api/session"); !got.TokenAccepted || got.SignedIn {
+		t.Errorf("got %+v", got)
+	}
+	b.send(http.MethodPost, "/api/results", named, http.StatusCreated)
+	b.send(http.MethodPost, "/api/results",
+		strings.Replace(named, "office", strings.Repeat("ż", maxNameLength+1), 1), http.StatusBadRequest)
+	if results := get[resultPage](b, "/api/results").Results; len(results) != 1 || results[0].Name != "office" {
+		t.Errorf("got %+v", results)
+	}
+
+	b = newBrowser(t, newServer(t, auth.Options{}))
+	b.send(http.MethodPost, "/api/results", named, http.StatusForbidden)
+}
+
 func TestPagesOfResults(t *testing.T) {
 	b := newBrowser(t, newServer(t, auth.Options{}))
 	for range listPageSize + 1 {
@@ -267,7 +294,7 @@ func TestExport(t *testing.T) {
 	if len(lines) != count+1 {
 		t.Fatalf("got %d lines for %d results", len(lines), count)
 	}
-	if last := lines[count]; !strings.HasSuffix(last, ",127.0.0.1,940.00,930.00,1.50,0.20,12.00,8.00") {
+	if last := lines[count]; !strings.HasSuffix(last, ",127.0.0.1,940.00,930.00,1.50,0.20,12.00,8.00,") {
 		t.Errorf("the oldest result is %q", last)
 	}
 }

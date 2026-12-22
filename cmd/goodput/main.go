@@ -40,6 +40,14 @@ func run(args []string) error {
 		return withSettings(healthcheck)
 	case args[0] == "hash-password":
 		return hashPassword(os.Stdin, os.Stdout, os.Stderr)
+	case args[0] == "test":
+		command, err := parseTest(args[1:], os.Getenv)
+		if err != nil {
+			return err
+		}
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return command.run(ctx, os.Stdout, os.Stderr)
 	default:
 		return fmt.Errorf("unknown command %q", args[0])
 	}
@@ -75,6 +83,7 @@ func serve(ctx context.Context, settings config.Config) error {
 			PasswordHash:  settings.PasswordHash,
 			Header:        settings.AuthHeader,
 			PublicResults: settings.PublicResults,
+			Token:         settings.Token,
 		}, clients),
 		Clients: clients,
 		Measure: measure.NewHandler(settings.MaxStreams, log),

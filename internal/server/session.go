@@ -16,9 +16,10 @@ const (
 )
 
 type session struct {
-	SignedIn    bool   `json:"signedIn"`
-	HasPassword bool   `json:"hasPassword"`
-	Version     string `json:"version"`
+	SignedIn      bool   `json:"signedIn"`
+	HasPassword   bool   `json:"hasPassword"`
+	TokenAccepted bool   `json:"tokenAccepted"`
+	Version       string `json:"version"`
 }
 
 func (s *Server) getSession(w http.ResponseWriter, r *http.Request) error {
@@ -27,9 +28,10 @@ func (s *Server) getSession(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return writeJSON(w, http.StatusOK, session{
-		SignedIn:    viewer.SeesAll,
-		HasPassword: s.Auth.HasPassword(),
-		Version:     s.Version,
+		SignedIn:      viewer.SeesAll,
+		HasPassword:   s.Auth.HasPassword(),
+		TokenAccepted: s.Auth.HasToken(r),
+		Version:       s.Version,
 	})
 }
 
