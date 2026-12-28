@@ -109,9 +109,9 @@
       {/each}
 
       {#if index !== undefined}
-        {@const x = xOf(index, speedPlot)}
-        {@const speed = speeds[index]}
-        {@const ping = pings[index]}
+        {const x = $derived(xOf(index, speedPlot))}
+        {const speed = $derived(speeds[index])}
+        {const ping = $derived(pings[index])}
         <path class="cursor" d="M{x} {speedPlot.top}V{pingPlot.bottom}" />
         {#if speed !== undefined}
           <circle cx={x} cy={yOf(speed, speedPlot)} r="4" />
