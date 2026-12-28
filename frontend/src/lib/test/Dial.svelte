@@ -17,14 +17,13 @@
   <svg viewBox="0 0 {WIDTH} {HEIGHT}" aria-hidden="true">
     <path class="track" d={arcPath()} />
     <path
-      class="value"
-      class:empty={filled === 0}
+      class={["value", { empty: filled === 0 }]}
       d={arcPath()}
       pathLength="1"
       stroke-dashoffset={1 - filled}
     />
     {#each marks as mark (mark)}
-      {@const { x, y } = labelPosition(mark)}
+      {const { x, y } = $derived(labelPosition(mark))}
       <text {x} {y}>{formatMark(mark)}</text>
     {/each}
   </svg>

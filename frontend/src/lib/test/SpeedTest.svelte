@@ -78,8 +78,8 @@
 
   <dl>
     {#each cells as { phase, label } (phase)}
-      {@const result = results[phase]}
-      <div class={phase} class:current={progress?.phase === phase}>
+      {const result = $derived(results[phase])}
+      <div class={[phase, { current: progress?.phase === phase }]}>
         <dt>{label}</dt>
         <dd>
           {#if result}
