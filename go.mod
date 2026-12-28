@@ -3,7 +3,7 @@ module github.com/maciejparol/goodput
 go 1.27.5
 
 require (
-	github.com/coder/websocket v1.8.16
+	github.com/coder/websocket v1.8.17
 	golang.org/x/term v0.49.0
 	modernc.org/sqlite v1.64.0
 )
